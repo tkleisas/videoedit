@@ -69,6 +69,17 @@ void main() {
 }
 )GLSL";
 
+constexpr const char* kSubtitleFragmentShader = R"GLSL(#version 300 es
+precision mediump float;
+in vec2 vUv;
+uniform sampler2D uSubtitle;
+out vec4 outColor;
+void main() {
+    // Canvas bitmaps have a top-left origin.
+    outColor = texture(uSubtitle, vec2(vUv.x, 1.0 - vUv.y));
+}
+)GLSL";
+
 constexpr const char* kVideoFragmentShader = R"GLSL(#version 300 es
 #extension GL_OES_EGL_image_external_essl3 : require
 precision mediump float;
@@ -187,6 +198,11 @@ bool GlCompositor::init() {
         }
     }
 
+    subtitleProgram_ = linkProgram(kVertexShader, kSubtitleFragmentShader);
+    if (subtitleProgram_ != 0) {
+        uSubtitleTexture_ = glGetUniformLocation(subtitleProgram_, "uSubtitle");
+    }
+
     glGenVertexArrays(1, &vao_);
     if (vao_ == 0) {
         release();
@@ -203,6 +219,10 @@ void GlCompositor::release() {
     if (videoProgram_ != 0) {
         glDeleteProgram(videoProgram_);
         videoProgram_ = 0;
+    }
+    if (subtitleProgram_ != 0) {
+        glDeleteProgram(subtitleProgram_);
+        subtitleProgram_ = 0;
     }
     if (patternProgram_ != 0) {
         glDeleteProgram(patternProgram_);
@@ -275,6 +295,36 @@ void GlCompositor::render(
     glDrawArrays(GL_TRIANGLES, 0, 3);
     glBindVertexArray(0);
     glUseProgram(0);
+}
+
+void GlCompositor::renderSubtitle(
+    int width,
+    int height,
+    float projectAspect,
+    GLuint texture
+) {
+    if (subtitleProgram_ == 0 || texture == 0 || width <= 0 || height <= 0) return;
+
+    int px = 0;
+    int py = 0;
+    int pw = width;
+    int ph = height;
+    fitViewport(width, height, projectAspect, px, py, pw, ph);
+
+    glViewport(px, py, pw, ph);
+    glEnable(GL_BLEND);
+    // Canvas ARGB_8888 is premultiplied.
+    glBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
+    glUseProgram(subtitleProgram_);
+    glActiveTexture(GL_TEXTURE0);
+    glBindTexture(GL_TEXTURE_2D, texture);
+    glUniform1i(uSubtitleTexture_, 0);
+    glBindVertexArray(vao_);
+    glDrawArrays(GL_TRIANGLES, 0, 3);
+    glBindVertexArray(0);
+    glBindTexture(GL_TEXTURE_2D, 0);
+    glUseProgram(0);
+    glDisable(GL_BLEND);
 }
 
 }  // namespace ve

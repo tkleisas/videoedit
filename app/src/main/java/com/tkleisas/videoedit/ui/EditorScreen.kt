@@ -59,6 +59,7 @@ fun EditorScreen(state: EditorState, projectStore: ProjectStore) {
     val fdOpener = remember(context) { MediaFdOpener(context) }
     val scope = rememberCoroutineScope()
     var exporting by remember { mutableStateOf(false) }
+    var subtitleEditorOpen by remember { mutableStateOf(false) }
 
     DisposableEffect(engine) {
         onDispose { engine.release() }
@@ -262,6 +263,7 @@ fun EditorScreen(state: EditorState, projectStore: ProjectStore) {
                     compactControls = compactControls,
                     videoSourceName = decodedVideoName,
                     subtitles = renderPlan.subtitles,
+                    onOpenSubtitles = { subtitleEditorOpen = true },
                     modifier = Modifier.weight(1f),
                 )
             } else {
@@ -270,9 +272,17 @@ fun EditorScreen(state: EditorState, projectStore: ProjectStore) {
                     engine = engine,
                     videoSourceName = decodedVideoName,
                     subtitles = renderPlan.subtitles,
+                    onOpenSubtitles = { subtitleEditorOpen = true },
                     modifier = Modifier.weight(1f),
                 )
             }
+        }
+
+        if (subtitleEditorOpen) {
+            SubtitleEditorDialog(
+                state = state,
+                onDismiss = { subtitleEditorOpen = false },
+            )
         }
 
         state.status?.let { message ->
@@ -307,6 +317,7 @@ private fun WideEditor(
     compactControls: Boolean,
     videoSourceName: String?,
     subtitles: List<com.tkleisas.videoedit.domain.SubtitleLayer>,
+    onOpenSubtitles: () -> Unit,
     modifier: Modifier,
 ) {
     Column(modifier.fillMaxWidth()) {
@@ -328,6 +339,7 @@ private fun WideEditor(
         }
         TimelinePanel(
             state = state,
+            onOpenSubtitles = onOpenSubtitles,
             modifier = Modifier.weight(0.53f).fillMaxWidth(),
         )
     }
@@ -339,6 +351,7 @@ private fun PortraitEditor(
     engine: PreviewEngine,
     videoSourceName: String?,
     subtitles: List<com.tkleisas.videoedit.domain.SubtitleLayer>,
+    onOpenSubtitles: () -> Unit,
     modifier: Modifier,
 ) {
     Column(modifier.fillMaxWidth()) {
@@ -360,6 +373,7 @@ private fun PortraitEditor(
         )
         TimelinePanel(
             state = state,
+            onOpenSubtitles = onOpenSubtitles,
             modifier = Modifier.weight(1f).fillMaxWidth(),
         )
     }

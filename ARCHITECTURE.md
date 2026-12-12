@@ -96,8 +96,10 @@ frontend or a second consumer appears.
 - `Transition` references two adjacent clips and consumes handles. Render-plan
   validation rejects missing handles or overlapping clips.
 - Subtitle cues are stored on the subtitle track with start/end microseconds
-  and a style. SRT import is implemented (`SrtParser`), cues render as a live
-  Compose overlay above the preview, and native burn-in during export is next.
+  and a style. SRT import (`SrtParser`), an in-app cue editor, a live Compose
+  preview overlay and export burn-in are implemented. Burn-in rasterizes the
+  active cue to an ARGB bitmap, uploads it as a GL texture and composites it
+  with premultiplied alpha over the encoder frame.
 - Audio imports append to the audio track with a waveform and fades. Preview
   audio mixing and AAC export are the next milestone.
 - **Time:** `Micros` is an inline value class. `Fps` is rational. Frame starts
@@ -259,7 +261,7 @@ to the debug key and the workflow prints a warning.
 |---|---|
 | 0.1 | Scaffold, model, jog, timeline, native EGL test pattern, CI/CD, tests |
 | 0.2 | Import + metadata, persistence, trim gestures, render plan, native decode/scrub (verified on device) |
-| 0.3 | Clip reorder, audio import, SRT import/overlay, video-only export (done); audio playback/mix, subtitle burn-in, proxies, transitions next |
+| 0.3 | Clip reorder, audio import, SRT import/editor/overlay, subtitle burn-in, video-only export (done); settings, zoom, frame nudge, transforms, audio playback/mix, proxies, transitions next |
 | 0.4 | Audio track, waveform, gain/fades, AAC mux, A/V sync |
 | 0.5 | Transitions and overlay/PiP, transform inspector |
 | 0.6 | Subtitle import/edit/burn-in, export presets (9:16, 1:1, 4:5) |

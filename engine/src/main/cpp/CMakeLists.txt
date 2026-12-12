@@ -19,7 +19,8 @@ target_link_libraries(videoedit_engine PRIVATE
     log
     EGL
     GLESv3
-    mediandk)
+    mediandk
+    jnigraphics)
 
 # Android 15+ devices can use 16 KB pages.
 target_link_options(videoedit_engine PRIVATE

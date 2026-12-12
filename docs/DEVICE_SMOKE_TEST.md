@@ -22,6 +22,8 @@ device, OS, clip and observed result in the PR.
 | Reorder | selected imported clip moved from slot 2 to slot 1; starts stayed contiguous; status showed **Clip moved** |
 | Audio import | 8 s MP3 appended to A1 at 12 s with waveform |
 | Subtitle import | two-cue SRT replaced S1; cue text overlaid the preview at 1 s |
+| Subtitle editor | added a cue at the playhead, edited text to **New subtitleHello**, saved; overlay updated on close |
+| Subtitle burn-in | exported frame at 1.2 s contains **Imported subtitle line one**; 8 s frame is clean |
 
 ## Procedure
 
@@ -57,7 +59,10 @@ device, OS, clip and observed result in the PR.
    ```
    Expected: H.264, project width/height, project fps, duration rounded to the
    frame grid. Audio is absent in the current milestone.
-8. Check `adb logcat -s VideoEditEngine VideoEditSource VideoEditGl VideoEditExport`
+8. Tap **CC** in the timeline header, add a cue, edit the text, and save; the
+   preview overlay must update. Export again and extract a frame inside the
+   cue to verify burn-in.
+9. Check `adb logcat -s VideoEditEngine VideoEditSource VideoEditGl VideoEditExport`
    for errors.
 
 ## Known gaps

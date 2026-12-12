@@ -1,5 +1,6 @@
 package com.tkleisas.videoedit.engine
 
+import android.graphics.Bitmap
 import android.graphics.SurfaceTexture
 import android.os.ParcelFileDescriptor
 import android.view.Surface
@@ -73,6 +74,10 @@ internal object NativeBridge {
         timeUs: Long,
         presentationTimeNs: Long,
     ): Boolean
+
+    @JvmStatic external fun nativeExportSetSubtitle(handle: Long, bitmap: Bitmap): Boolean
+
+    @JvmStatic external fun nativeExportClearSubtitle(handle: Long)
 }
 
 /**
@@ -130,6 +135,15 @@ class ExportEngine : AutoCloseable {
     fun renderFrame(timeUs: Long, presentationTimeNs: Long): Boolean {
         if (handle == 0L) return false
         return NativeBridge.nativeExportRenderFrame(handle, timeUs, presentationTimeNs)
+    }
+
+    fun setSubtitle(bitmap: Bitmap): Boolean {
+        if (handle == 0L) return false
+        return NativeBridge.nativeExportSetSubtitle(handle, bitmap)
+    }
+
+    fun clearSubtitle() {
+        if (handle != 0L) NativeBridge.nativeExportClearSubtitle(handle)
     }
 
     override fun close() {

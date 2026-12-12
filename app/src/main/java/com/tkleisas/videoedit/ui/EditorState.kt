@@ -12,18 +12,22 @@ import com.tkleisas.videoedit.domain.MediaRef
 import com.tkleisas.videoedit.domain.Micros
 import com.tkleisas.videoedit.domain.Project
 import com.tkleisas.videoedit.domain.SubtitleCue
+import com.tkleisas.videoedit.domain.SubtitleStyle
 import com.tkleisas.videoedit.domain.Track
 import com.tkleisas.videoedit.domain.TrackKind
 import com.tkleisas.videoedit.domain.UndoStack
+import com.tkleisas.videoedit.domain.addSubtitleCue
 import com.tkleisas.videoedit.domain.appendClip
 import com.tkleisas.videoedit.domain.duration
 import com.tkleisas.videoedit.domain.firstTrack
 import com.tkleisas.videoedit.domain.removeClip
+import com.tkleisas.videoedit.domain.removeSubtitleCue
 import com.tkleisas.videoedit.domain.reorderClipBy
 import com.tkleisas.videoedit.domain.splitClip
 import com.tkleisas.videoedit.domain.track
 import com.tkleisas.videoedit.domain.trimClipIn
 import com.tkleisas.videoedit.domain.trimClipOut
+import com.tkleisas.videoedit.domain.updateSubtitleCue
 import com.tkleisas.videoedit.domain.withTrack
 import java.util.Locale
 import java.util.UUID
@@ -84,6 +88,12 @@ class EditorState(
 
     val videoTrack: Track?
         get() = project.firstTrack(TrackKind.VIDEO)
+
+    val subtitleTrack: Track?
+        get() = project.firstTrack(TrackKind.SUBTITLE)
+
+    val subtitleCues: List<SubtitleCue>
+        get() = subtitleTrack?.cues.orEmpty()
 
     fun seekTo(us: Long) {
         playheadUs = us.coerceIn(0L, durationUs)
@@ -361,6 +371,43 @@ class EditorState(
     }
 
     /** Replace the subtitle track with an imported cue list. Undoable. */
+    /** Create a two-second cue at the playhead and return its id for editing. */
+    fun addSubtitleAtPlayhead(): String? {
+        val track = subtitleTrack
+        if (track == null) {
+            status = "No subtitle track"
+            return null
+        }
+        val start = playheadUs
+        val end = start + 2_000_000L
+        val cue = SubtitleCue(
+            id = UUID.randomUUID().toString(),
+            start = Micros(start),
+            end = Micros(end),
+            text = "New subtitle",
+            style = SubtitleStyle(),
+        )
+        edit { it.addSubtitleCue(track.id, cue) }
+        status = "Subtitle added at ${project.fps.timecode(start)}"
+        return cue.id
+    }
+
+    fun updateSubtitle(cue: SubtitleCue) {
+        val track = subtitleTrack ?: return
+        if (cue.text.isBlank() || cue.end <= cue.start) {
+            status = "Subtitle needs text and a positive duration"
+            return
+        }
+        edit { it.updateSubtitleCue(track.id, cue) }
+        status = "Subtitle updated"
+    }
+
+    fun deleteSubtitle(cueId: String) {
+        val track = subtitleTrack ?: return
+        edit { it.removeSubtitleCue(track.id, cueId) }
+        status = "Subtitle removed"
+    }
+
     fun addSubtitles(cues: List<SubtitleCue>) {
         if (cues.isEmpty()) {
             status = "No subtitle cues found"

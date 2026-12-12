@@ -51,6 +51,10 @@ Rules:
   source preservation, transition cleanup.
 - `SrtParserTest`: standard/BOM/CRLF/dot-ms SRT, multiline text, malformed
   blocks, ordering.
+- `SubtitleOpsTest`/`SubtitlePlanTest`: cue add/update/delete/sorting and
+  active-cue selection at boundaries.
+- `TextureRotation`/`FrameSelectionPolicy`/`SourceRequestPolicy` host tests:
+  decoder rotation, target/preroll selection, coalesced source commands.
 - `ExportPlanTest`: frame count, NTSC timestamps, tail coverage.
 - `export_timeline_test` (C++): active clip and source-time mapping at clip
   boundaries and speed.

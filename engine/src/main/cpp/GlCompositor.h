@@ -31,15 +31,20 @@ public:
         float videoAspect,
         bool hasVideo);
 
+    /** Composite a full-canvas RGBA subtitle texture with alpha blending. */
+    void renderSubtitle(int width, int height, float projectAspect, GLuint texture);
+
 private:
     GLuint patternProgram_ = 0;
     GLuint videoProgram_ = 0;
+    GLuint subtitleProgram_ = 0;
     GLuint vao_ = 0;
     GLint uPlayhead_ = -1;
     GLint uAspect_ = -1;
     GLint uPlaying_ = -1;
     GLint uTexture_ = -1;
     GLint uTransform_ = -1;
+    GLint uSubtitleTexture_ = -1;
 };
 
 }  // namespace ve

@@ -1,3 +1,4 @@
+#include <android/bitmap.h>
 #include <android/log.h>
 #include <android/native_window.h>
 #include <android/native_window_jni.h>
@@ -122,6 +123,46 @@ Java_com_tkleisas_videoedit_engine_NativeBridge_nativeExportAddClip(
         aspect)
         ? JNI_TRUE
         : JNI_FALSE;
+}
+
+extern "C" JNIEXPORT jboolean JNICALL
+Java_com_tkleisas_videoedit_engine_NativeBridge_nativeExportSetSubtitle(
+    JNIEnv* env,
+    jclass,
+    jlong handle,
+    jobject bitmap
+) {
+    auto* session = reinterpret_cast<ve::ExportSession*>(handle);
+    if (session == nullptr || bitmap == nullptr) return JNI_FALSE;
+
+    AndroidBitmapInfo info{};
+    if (AndroidBitmap_getInfo(env, bitmap, &info) != ANDROID_BITMAP_RESULT_SUCCESS) {
+        return JNI_FALSE;
+    }
+    if (info.format != ANDROID_BITMAP_FORMAT_RGBA_8888) {
+        return JNI_FALSE;
+    }
+
+    void* pixels = nullptr;
+    if (AndroidBitmap_lockPixels(env, bitmap, &pixels) != ANDROID_BITMAP_RESULT_SUCCESS) {
+        return JNI_FALSE;
+    }
+    const bool uploaded = session->setSubtitlePixels(
+        static_cast<const uint8_t*>(pixels),
+        static_cast<int>(info.width),
+        static_cast<int>(info.height));
+    AndroidBitmap_unlockPixels(env, bitmap);
+    return uploaded ? JNI_TRUE : JNI_FALSE;
+}
+
+extern "C" JNIEXPORT void JNICALL
+Java_com_tkleisas_videoedit_engine_NativeBridge_nativeExportClearSubtitle(
+    JNIEnv*,
+    jclass,
+    jlong handle
+) {
+    auto* session = reinterpret_cast<ve::ExportSession*>(handle);
+    if (session != nullptr) session->clearSubtitle();
 }
 
 extern "C" JNIEXPORT jboolean JNICALL

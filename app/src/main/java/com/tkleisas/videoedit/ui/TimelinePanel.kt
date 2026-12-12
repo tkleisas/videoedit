@@ -53,6 +53,7 @@ private val GutterWidth = 56.dp
 @Composable
 fun TimelinePanel(
     state: EditorState,
+    onOpenSubtitles: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val colors = MaterialTheme.colorScheme
@@ -78,7 +79,7 @@ fun TimelinePanel(
     val boldTypeface = remember { Typeface.create("sans-serif-medium", Typeface.BOLD) }
 
     Column(modifier.background(colors.surface)) {
-        TimelineHeader(state, colors)
+        TimelineHeader(state, colors, onOpenSubtitles)
         Box(Modifier.fillMaxWidth().height(1.dp).background(colors.outline.copy(alpha = 0.4f)))
         Canvas(
             modifier = Modifier
@@ -340,7 +341,11 @@ fun TimelinePanel(
 }
 
 @Composable
-private fun TimelineHeader(state: EditorState, colors: androidx.compose.material3.ColorScheme) {
+private fun TimelineHeader(
+    state: EditorState,
+    colors: androidx.compose.material3.ColorScheme,
+    onOpenSubtitles: () -> Unit,
+) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -383,6 +388,14 @@ private fun TimelineHeader(state: EditorState, colors: androidx.compose.material
             }
             Spacer(Modifier.width(6.dp))
         }
+        TextButton(
+            onClick = onOpenSubtitles,
+            contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp),
+            modifier = Modifier.height(28.dp),
+        ) {
+            Text("CC", fontSize = 9.sp, fontFamily = FontFamily.Monospace)
+        }
+        Spacer(Modifier.width(4.dp))
         Text(
             text = String.format(Locale.US, "%.1f×", state.zoom),
             color = colors.secondary,

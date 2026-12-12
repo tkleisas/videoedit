@@ -48,6 +48,8 @@ public:
         float aspect);
 
     bool renderFrame(int64_t timeUs, int64_t presentationTimeNs);
+    bool setSubtitlePixels(const uint8_t* pixels, int width, int height);
+    void clearSubtitle();
     void close();
 
 private:
@@ -75,6 +77,8 @@ private:
     std::vector<ExportClip> clips_;
     std::unique_ptr<VideoSource> source_;
     int activeClip_ = -1;
+    GLuint subtitleTexture_ = 0;
+    bool hasSubtitle_ = false;
     bool paceStarted_ = false;
     std::chrono::steady_clock::time_point paceStart_{};
 };

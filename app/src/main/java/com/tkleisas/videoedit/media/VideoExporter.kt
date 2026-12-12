@@ -12,6 +12,7 @@ import android.view.Surface
 import com.tkleisas.videoedit.domain.Clip
 import com.tkleisas.videoedit.domain.ExportPlan
 import com.tkleisas.videoedit.domain.Project
+import com.tkleisas.videoedit.domain.SubtitlePlan
 import com.tkleisas.videoedit.domain.TrackKind
 import com.tkleisas.videoedit.domain.duration
 import com.tkleisas.videoedit.engine.ExportEngine
@@ -203,9 +204,27 @@ class VideoExporter(private val context: Context) {
                 }
             }
 
+            val subtitleCues = project.tracks
+                .firstOrNull { it.kind == TrackKind.SUBTITLE && !it.hidden }
+                ?.cues
+                ?.sortedBy { it.start.value }
+                .orEmpty()
+            var activeSubtitleId: String? = null
+
             for (frame in 0 until frameCount) {
                 coroutineContext.ensureActive()
                 val timeUs = ExportPlan.timeUsForFrame(frame, fps)
+                val activeSubtitle = SubtitlePlan.activeAt(subtitleCues, timeUs)
+                if (activeSubtitle?.id != activeSubtitleId) {
+                    activeSubtitleId = activeSubtitle?.id
+                    if (activeSubtitle == null) {
+                        engine.clearSubtitle()
+                    } else {
+                        val bitmap = SubtitleBurnIn.render(activeSubtitle, width, height)
+                        engine.setSubtitle(bitmap)
+                        bitmap.recycle()
+                    }
+                }
                 check(
                     engine.renderFrame(
                         timeUs = timeUs,

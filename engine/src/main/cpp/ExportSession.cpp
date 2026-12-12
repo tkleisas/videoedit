@@ -185,6 +185,10 @@ bool ExportSession::renderFrame(int64_t timeUs, int64_t presentationTimeNs) {
         }
     }
 
+    if (hasSubtitle_) {
+        compositor_.renderSubtitle(width_, height_, projectAspect_, subtitleTexture_);
+    }
+
     egl_.setPresentationTime(presentationTimeNs);
     const bool swapped = egl_.swapBuffers();
 
@@ -203,6 +207,39 @@ bool ExportSession::renderFrame(int64_t timeUs, int64_t presentationTimeNs) {
         }
     }
     return swapped;
+}
+
+bool ExportSession::setSubtitlePixels(const uint8_t* pixels, int width, int height) {
+    if (!open_ || pixels == nullptr || width <= 0 || height <= 0) return false;
+    if (!egl_.makeCurrent()) return false;
+
+    if (subtitleTexture_ == 0) {
+        glGenTextures(1, &subtitleTexture_);
+        if (subtitleTexture_ == 0) return false;
+    }
+    glBindTexture(GL_TEXTURE_2D, subtitleTexture_);
+    glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
+    glTexImage2D(
+        GL_TEXTURE_2D,
+        0,
+        GL_RGBA,
+        width,
+        height,
+        0,
+        GL_RGBA,
+        GL_UNSIGNED_BYTE,
+        pixels);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+    glBindTexture(GL_TEXTURE_2D, 0);
+    hasSubtitle_ = true;
+    return true;
+}
+
+void ExportSession::clearSubtitle() {
+    hasSubtitle_ = false;
 }
 
 void ExportSession::releaseClips() {
@@ -226,6 +263,11 @@ void ExportSession::close() {
     source_.reset();
     activeClip_ = -1;
     releaseClips();
+    if (subtitleTexture_ != 0) {
+        glDeleteTextures(1, &subtitleTexture_);
+        subtitleTexture_ = 0;
+    }
+    hasSubtitle_ = false;
     compositor_.release();
     egl_.release();
     if (window_ != nullptr) {
