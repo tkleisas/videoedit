@@ -8,10 +8,10 @@ Jetpack Compose and a native C++ GL renderer. The jog dial is a primary input:
 scrub, trim and zoom without leaving the timeline.
 
 **Status: 0.2 in development.** The adaptive Compose shell, immutable timeline
-model, undo, jog interaction, timeline canvas, project persistence, real media
-import, trim handles and a tested render-plan builder are working. Native
-decode/compositing, audio and export are the next milestones. No network
-access, accounts or analytics.
+model, undo, jog interaction, project persistence, SAF import, trim handles,
+render-plan builder and native MediaCodec → SurfaceTexture → GL preview are
+working on a physical tablet. Audio mixing, proxies and export are next. No
+network access, accounts or analytics.
 
 ```
 Landscape / tablet
@@ -28,7 +28,8 @@ Landscape / tablet
 ## What works in 0.1 / 0.2
 
 - Compose UI with landscape/tablet and portrait layouts.
-- Native `SurfaceView` → EGL → GLES 3.0 preview (test pattern, playhead).
+- Native `TextureView` → EGL → GLES 3.0 preview, with hardware MediaCodec
+  decode, SurfaceTexture external textures and frame-accurate scrub.
 - Reusable jog dial: scrub, trim, zoom, fine mode, velocity, haptics, hub
   transport.
 - Immutable project model with rational frame rate, integer-microsecond time,
@@ -39,9 +40,10 @@ Landscape / tablet
 - SAF `OpenDocument` import with persistent URI permission and real media
   metadata (duration, size, rotation, frame rate, audio presence).
 - Pure `RenderPlanBuilder` resolving clips, source time, fades, transitions
-  and subtitles for a frame; the native renderer will consume this next.
-- JVM unit tests including seeded property tests, native host time tests, CI
-  and tag-driven releases.
+  and subtitles for a frame; the native renderer resolves the active layer and
+  seeks its decoder to the mapped source time.
+- 81 JVM tests including seeded property tests, native host time/seek tests,
+  CI and tag-driven releases. Device verification: [docs/DEVICE_SMOKE_TEST.md](docs/DEVICE_SMOKE_TEST.md).
 
 ## Build
 

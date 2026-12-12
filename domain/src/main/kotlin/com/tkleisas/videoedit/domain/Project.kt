@@ -14,7 +14,15 @@ data class MediaRef(
     val rotationDegrees: Int = 0,
     val fps: Fps? = null,
     val hasAudio: Boolean = true,
-)
+) {
+    /** Aspect after rotation metadata; 16:9 when dimensions are unknown. */
+    val displayAspectRatio: Float
+        get() = when {
+            width <= 0 || height <= 0 -> 16f / 9f
+            rotationDegrees % 180 == 90 -> height.toFloat() / width.toFloat()
+            else -> width.toFloat() / height.toFloat()
+        }
+}
 
 @Serializable
 enum class TrackKind { VIDEO, AUDIO, SUBTITLE }

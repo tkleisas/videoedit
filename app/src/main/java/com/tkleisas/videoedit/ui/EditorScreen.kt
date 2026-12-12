@@ -1,5 +1,6 @@
 package com.tkleisas.videoedit.ui
 
+import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -32,11 +33,14 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.tkleisas.videoedit.domain.ProjectStore
+import com.tkleisas.videoedit.domain.RenderPlanBuilder
 import com.tkleisas.videoedit.engine.PreviewEngine
 import com.tkleisas.videoedit.media.AndroidMediaImporter
+import com.tkleisas.videoedit.media.MediaFdOpener
 import com.tkleisas.videoedit.media.MediaRefMapper
 import com.tkleisas.videoedit.media.persistReadPermission
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -46,6 +50,7 @@ fun EditorScreen(state: EditorState, projectStore: ProjectStore) {
     val engine = remember { PreviewEngine() }
     val context = LocalContext.current
     val importer = remember(context) { AndroidMediaImporter(context) }
+    val fdOpener = remember(context) { MediaFdOpener(context) }
     val scope = rememberCoroutineScope()
 
     DisposableEffect(engine) {
@@ -93,6 +98,48 @@ fun EditorScreen(state: EditorState, projectStore: ProjectStore) {
         engine.setProjectAspect(state.project.canvas.aspectRatio)
     }
 
+    val renderPlan = RenderPlanBuilder.at(state.project, state.playheadUs)
+    val activeVideo = renderPlan.videoLayers.lastOrNull()
+    val activeVideoUri = activeVideo?.media?.uri
+    val decodedVideoName = activeVideo?.media?.displayName?.takeIf {
+        activeVideoUri?.startsWith("content://") == true ||
+            activeVideoUri?.startsWith("file://") == true
+    }
+
+    LaunchedEffect(activeVideo?.clipId, activeVideo?.media?.uri) {
+        val layer = activeVideo
+        if (layer == null) {
+            engine.clearVideoSource()
+            return@LaunchedEffect
+        }
+        val uri = layer.media.uri
+        if (!uri.startsWith("content://") && !uri.startsWith("file://")) {
+            engine.clearVideoSource()
+            return@LaunchedEffect
+        }
+
+        val opened = withContext(Dispatchers.IO + NonCancellable) {
+            fdOpener.open(Uri.parse(uri))
+        }
+        if (opened == null) {
+            engine.clearVideoSource()
+            state.report("Could not open ${layer.media.displayName}")
+            return@LaunchedEffect
+        }
+
+        engine.setVideoSource(
+            fd = opened.fd,
+            offset = opened.offset,
+            length = opened.length,
+            aspect = layer.media.displayAspectRatio,
+            sourceTimeUs = layer.sourceUs,
+        )
+    }
+
+    LaunchedEffect(activeVideo?.sourceUs) {
+        activeVideo?.let { engine.setSourceTimeMicros(it.sourceUs) }
+    }
+
     LaunchedEffect(state.playing) {
         if (!state.playing) return@LaunchedEffect
         var last = withFrameNanos { it }
@@ -125,12 +172,14 @@ fun EditorScreen(state: EditorState, projectStore: ProjectStore) {
                     state = state,
                     engine = engine,
                     compactControls = compactControls,
+                    videoSourceName = decodedVideoName,
                     modifier = Modifier.weight(1f),
                 )
             } else {
                 PortraitEditor(
                     state = state,
                     engine = engine,
+                    videoSourceName = decodedVideoName,
                     modifier = Modifier.weight(1f),
                 )
             }
@@ -166,6 +215,7 @@ private fun WideEditor(
     state: EditorState,
     engine: PreviewEngine,
     compactControls: Boolean,
+    videoSourceName: String?,
     modifier: Modifier,
 ) {
     Column(modifier.fillMaxWidth()) {
@@ -175,6 +225,7 @@ private fun WideEditor(
                 project = state.project,
                 playheadUs = state.playheadUs,
                 playing = state.playing,
+                videoSourceName = videoSourceName,
                 modifier = Modifier.weight(1f).fillMaxHeight(),
             )
             ControlPanel(
@@ -194,6 +245,7 @@ private fun WideEditor(
 private fun PortraitEditor(
     state: EditorState,
     engine: PreviewEngine,
+    videoSourceName: String?,
     modifier: Modifier,
 ) {
     Column(modifier.fillMaxWidth()) {
@@ -202,6 +254,7 @@ private fun PortraitEditor(
             project = state.project,
             playheadUs = state.playheadUs,
             playing = state.playing,
+            videoSourceName = videoSourceName,
             modifier = Modifier
                 .fillMaxWidth()
                 .aspectRatio(state.project.canvas.aspectRatio),

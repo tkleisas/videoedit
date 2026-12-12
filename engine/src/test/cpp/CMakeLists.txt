@@ -12,3 +12,9 @@ target_include_directories(
     timebase_test PRIVATE
     "${CMAKE_CURRENT_SOURCE_DIR}/../../main/cpp")
 add_test(NAME timebase COMMAND timebase_test)
+
+add_executable(seek_policy_test seek_policy_test.cpp)
+target_include_directories(
+    seek_policy_test PRIVATE
+    "${CMAKE_CURRENT_SOURCE_DIR}/../../main/cpp")
+add_test(NAME seek_policy COMMAND seek_policy_test)

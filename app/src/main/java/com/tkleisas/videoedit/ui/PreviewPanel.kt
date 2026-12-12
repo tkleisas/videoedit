@@ -1,17 +1,20 @@
 package com.tkleisas.videoedit.ui
 
-import android.graphics.PixelFormat
-import android.view.SurfaceHolder
-import android.view.SurfaceView
+import android.graphics.SurfaceTexture
+import android.view.Surface
+import android.view.TextureView
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
+import androidx.compose.material3.Surface as MaterialSurface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -21,6 +24,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -28,9 +32,13 @@ import com.tkleisas.videoedit.domain.Project
 import com.tkleisas.videoedit.engine.PreviewEngine
 
 /**
- * Native preview surface. Decode currently renders the engine test pattern;
- * the EGL surface and playhead path are the same ones the clip compositor will
- * use, so the UI and JNI contract stay stable while the renderer grows.
+ * Preview surface. TextureView is composited into the Compose window instead of
+ * punching a separate SurfaceView hole, which keeps the overlays and background
+ * behaviour predictable across devices.
+ *
+ * The GL canvas is exactly the project aspect ratio; the surrounding panel is
+ * black pillar/letterbox space. [videoSourceName] is non-null when a decoded
+ * source is under the playhead.
  */
 @Composable
 fun PreviewPanel(
@@ -38,39 +46,47 @@ fun PreviewPanel(
     project: Project,
     playheadUs: Long,
     playing: Boolean,
+    videoSourceName: String?,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
-    val surfaceView = remember(context) {
-        SurfaceView(context).apply {
-            holder.setFormat(PixelFormat.RGBA_8888)
-            setBackgroundColor(android.graphics.Color.BLACK)
-        }
-    }
+    val textureView = remember(context) { TextureView(context) }
 
-    DisposableEffect(surfaceView, engine) {
-        val callback = object : SurfaceHolder.Callback {
-            override fun surfaceCreated(holder: SurfaceHolder) {
-                engine.attach(holder.surface)
-            }
-
-            override fun surfaceChanged(
-                holder: SurfaceHolder,
-                format: Int,
+    DisposableEffect(textureView, engine) {
+        var surface: Surface? = null
+        val listener = object : TextureView.SurfaceTextureListener {
+            override fun onSurfaceTextureAvailable(
+                surfaceTexture: SurfaceTexture,
                 width: Int,
                 height: Int,
             ) {
-                engine.attach(holder.surface)
+                surface?.release()
+                surface = Surface(surfaceTexture)
+                engine.attach(surface)
             }
 
-            override fun surfaceDestroyed(holder: SurfaceHolder) {
+            override fun onSurfaceTextureSizeChanged(
+                surfaceTexture: SurfaceTexture,
+                width: Int,
+                height: Int,
+            ) = Unit
+
+            override fun onSurfaceTextureDestroyed(surfaceTexture: SurfaceTexture): Boolean {
                 engine.attach(null)
+                surface?.release()
+                surface = null
+                return true
             }
+
+            override fun onSurfaceTextureUpdated(surfaceTexture: SurfaceTexture) = Unit
         }
-        surfaceView.holder.addCallback(callback)
+
+        textureView.surfaceTextureListener = listener
         onDispose {
-            surfaceView.holder.removeCallback(callback)
+            textureView.surfaceTextureListener = null
             engine.attach(null)
+            surface?.release()
+            surface = null
         }
     }
 
@@ -78,55 +94,73 @@ fun PreviewPanel(
         modifier = modifier
             .background(Color.Black)
             .padding(1.dp),
+        contentAlignment = Alignment.Center,
     ) {
-        AndroidView(
-            factory = { surfaceView },
-            modifier = Modifier.fillMaxSize(),
-        )
-
-        Row(
+        Box(
             modifier = Modifier
-                .align(Alignment.TopStart)
-                .padding(10.dp),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                .fillMaxHeight()
+                .aspectRatio(project.canvas.aspectRatio),
         ) {
-            Badge("PREVIEW")
-            Badge("NATIVE GL")
-        }
-
-        Surface(
-            modifier = Modifier
-                .align(Alignment.BottomEnd)
-                .padding(10.dp),
-            color = Color.Black.copy(alpha = 0.55f),
-            shape = RoundedCornerShape(4.dp),
-        ) {
-            Text(
-                text = project.fps.timecode(playheadUs) +
-                    "  ·  ${project.canvas.width}×${project.canvas.height}" +
-                    "  ·  ${project.fps.num / project.fps.den} fps" +
-                    if (playing) "  ·  PLAY" else "  ·  PAUSE",
-                color = Color(0xFFD8E3EC),
-                fontSize = 10.sp,
-                fontFamily = FontFamily.Monospace,
-                modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp),
+            AndroidView(
+                factory = { textureView },
+                modifier = Modifier.fillMaxSize(),
             )
-        }
 
-        Text(
-            text = "TEST PATTERN  /  DECODE PIPELINE NEXT",
-            color = Color.White.copy(alpha = 0.45f),
-            fontSize = 9.sp,
-            letterSpacing = 1.2.sp,
-            fontFamily = FontFamily.Monospace,
-            modifier = Modifier.align(Alignment.BottomStart).padding(12.dp),
-        )
+            Row(
+                modifier = Modifier
+                    .align(Alignment.TopStart)
+                    .padding(10.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Badge("PREVIEW")
+                Badge("NATIVE GL")
+                Badge(if (videoSourceName != null) "DECODE" else "TEST")
+                if (videoSourceName != null) {
+                    MaterialSurface(
+                        color = Color.Black.copy(alpha = 0.5f),
+                        shape = RoundedCornerShape(3.dp),
+                    ) {
+                        Text(
+                            text = videoSourceName,
+                            color = Color(0xFFD8E3EC),
+                            fontSize = 9.sp,
+                            fontFamily = FontFamily.Monospace,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier
+                                .widthIn(max = 220.dp)
+                                .padding(horizontal = 6.dp, vertical = 3.dp),
+                        )
+                    }
+                }
+            }
+
+            MaterialSurface(
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(10.dp),
+                color = Color.Black.copy(alpha = 0.55f),
+                shape = RoundedCornerShape(4.dp),
+            ) {
+                Text(
+                    text = project.fps.timecode(playheadUs) +
+                        "  ·  ${project.canvas.width}×${project.canvas.height}" +
+                        "  ·  ${project.fps.num / project.fps.den} fps" +
+                        if (playing) "  ·  PLAY" else "  ·  PAUSE",
+                    color = Color(0xFFD8E3EC),
+                    fontSize = 10.sp,
+                    fontFamily = FontFamily.Monospace,
+                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp),
+                )
+            }
+
+        }
     }
 }
 
 @Composable
 private fun Badge(text: String) {
-    Surface(
+    MaterialSurface(
         color = MaterialTheme.colorScheme.surface.copy(alpha = 0.72f),
         shape = RoundedCornerShape(3.dp),
     ) {

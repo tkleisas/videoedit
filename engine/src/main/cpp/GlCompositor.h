@@ -5,9 +5,10 @@
 namespace ve {
 
 /**
- * Placeholder compositor. It currently renders the project canvas, safe area
- * grid and playhead. The video decode/texture path plugs in here next: one
- * external OES texture per active clip, composited in track order.
+ * Composites the current frame inside the project canvas. The test pattern is
+ * shown until a decoded video texture is available; the video path uses the
+ * SurfaceTexture transform and preserves source aspect by fitting the quad
+ * inside the canvas.
  */
 class GlCompositor {
 public:
@@ -19,14 +20,26 @@ public:
 
     bool init();
     void release();
-    void render(int width, int height, float playhead, float projectAspect, bool playing);
+    void render(
+        int width,
+        int height,
+        float playhead,
+        float projectAspect,
+        bool playing,
+        GLuint videoTexture,
+        const float* videoTransform,
+        float videoAspect,
+        bool hasVideo);
 
 private:
-    GLuint program_ = 0;
+    GLuint patternProgram_ = 0;
+    GLuint videoProgram_ = 0;
     GLuint vao_ = 0;
     GLint uPlayhead_ = -1;
     GLint uAspect_ = -1;
     GLint uPlaying_ = -1;
+    GLint uTexture_ = -1;
+    GLint uTransform_ = -1;
 };
 
 }  // namespace ve

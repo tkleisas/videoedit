@@ -53,7 +53,11 @@ Rules:
 - `PlaybackClockTest`: end-of-timeline stop, restart, zero duration, bad delta.
 - `TimelineWindowTest`/`TimelineGeometryTest`: zoom, hit testing, trim handles.
 - `MediaRefMapperTest`: rotation normalisation, metadata mapping, bad input.
-- `timebase_test` (C++): host-side rational time math and 10k-frame round-trip.
+- `timebase_test`/`seek_policy_test` (C++): host-side rational time math,
+  frame round-trip and scrub seek policy.
+- Device smoke test: SAF import, MediaCodec decode, scrub, trim, playback and
+  persistence verified on TB361FU/Android 16. See
+  [docs/DEVICE_SMOKE_TEST.md](docs/DEVICE_SMOKE_TEST.md).
 
 ## Running
 

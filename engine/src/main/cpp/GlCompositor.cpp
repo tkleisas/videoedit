@@ -1,8 +1,10 @@
 #include "GlCompositor.h"
 
+#include <GLES2/gl2ext.h>
 #include <android/log.h>
 
 #include <cmath>
+#include <cstring>
 #include <string>
 
 namespace ve {
@@ -10,8 +12,7 @@ namespace ve {
 namespace {
 constexpr const char* kTag = "VideoEditGl";
 
-constexpr const char* kVertexShader = R"GLSL(
-#version 300 es
+constexpr const char* kVertexShader = R"GLSL(#version 300 es
 out vec2 vUv;
 void main() {
     vec2 p = vec2(float((gl_VertexID << 1) & 2), float(gl_VertexID & 2));
@@ -20,8 +21,7 @@ void main() {
 }
 )GLSL";
 
-constexpr const char* kFragmentShader = R"GLSL(
-#version 300 es
+constexpr const char* kPatternFragmentShader = R"GLSL(#version 300 es
 precision mediump float;
 
 in vec2 vUv;
@@ -41,38 +41,46 @@ void main() {
     vec3 bottom = vec3(0.018, 0.026, 0.036);
     vec3 color = mix(top, bottom, uv.y);
 
-    // Aspect-correct work grid.
     vec2 gridUv = uv * vec2(uAspect, 1.0) * vec2(12.0, 7.0);
     vec2 cell = abs(fract(gridUv) - 0.5);
     float grid = 1.0 - smoothstep(0.485, 0.500, max(cell.x, cell.y));
     color += vec3(0.030, 0.045, 0.055) * grid;
 
-    // Center cross for lens alignment.
     float crossH = band(uv.y, 0.5, 0.0015) * step(0.482, uv.x) * step(uv.x, 0.518);
     float crossV = band(uv.x, 0.5, 0.0015) * step(0.482, uv.y) * step(uv.y, 0.518);
     color = mix(color, vec3(0.20, 0.28, 0.32), max(crossH, crossV));
 
-    // Action-safe border.
     float insideX = step(0.05, uv.x) * step(uv.x, 0.95);
     float insideY = step(0.05, uv.y) * step(uv.y, 0.95);
     float safeBorder = (1.0 - insideX * insideY) * step(0.045, uv.x) *
                        step(uv.x, 0.955) * step(0.045, uv.y) * step(uv.y, 0.955);
     color = mix(color, vec3(0.28, 0.34, 0.38), safeBorder * 0.35);
 
-    // Playhead. The UI keeps this in sync on every state change.
     float playhead = band(uv.x, uPlayhead, 0.0012);
     vec3 accent = vec3(0.38, 0.93, 0.83);
     color = mix(color, accent, playhead * 0.95);
 
-    // Frame edge.
     float edge = max(max(step(uv.x, 0.002), step(0.998, uv.x)),
                      max(step(uv.y, 0.004), step(0.996, uv.y)));
     color = mix(color, vec3(0.14, 0.19, 0.23), edge);
 
-    // A paused preview is slightly dimmer.
     color *= mix(0.72, 1.0, uPlaying);
-
     outColor = vec4(color, 1.0);
+}
+)GLSL";
+
+constexpr const char* kVideoFragmentShader = R"GLSL(#version 300 es
+#extension GL_OES_EGL_image_external_essl3 : require
+precision mediump float;
+
+in vec2 vUv;
+uniform samplerExternalOES uTexture;
+uniform mat4 uTransform;
+out vec4 outColor;
+
+void main() {
+    vec2 uv = (uTransform * vec4(vUv, 0.0, 1.0)).xy;
+    outColor = texture(uTexture, uv);
 }
 )GLSL";
 
@@ -126,6 +134,37 @@ GLuint linkProgram(const char* vertexSource, const char* fragmentSource) {
     return program;
 }
 
+void fitViewport(
+    int width,
+    int height,
+    float aspect,
+    int& x,
+    int& y,
+    int& w,
+    int& h
+) {
+    x = 0;
+    y = 0;
+    w = width;
+    h = height;
+    if (aspect <= 0.01f || width <= 0 || height <= 0) return;
+    const float surfaceAspect = static_cast<float>(width) / static_cast<float>(height);
+    if (surfaceAspect > aspect) {
+        w = static_cast<int>(static_cast<float>(height) * aspect);
+        x = (width - w) / 2;
+    } else {
+        h = static_cast<int>(static_cast<float>(width) / aspect);
+        y = (height - h) / 2;
+    }
+}
+
+bool hasExternalTextureSupport() {
+    const char* extensions = reinterpret_cast<const char*>(glGetString(GL_EXTENSIONS));
+    return extensions != nullptr &&
+        (std::strstr(extensions, "GL_OES_EGL_image_external_essl3") != nullptr ||
+         std::strstr(extensions, "GL_OES_EGL_image_external") != nullptr);
+}
+
 }  // namespace
 
 GlCompositor::~GlCompositor() {
@@ -133,17 +172,24 @@ GlCompositor::~GlCompositor() {
 }
 
 bool GlCompositor::init() {
-    program_ = linkProgram(kVertexShader, kFragmentShader);
-    if (program_ == 0) return false;
+    patternProgram_ = linkProgram(kVertexShader, kPatternFragmentShader);
+    if (patternProgram_ == 0) return false;
 
-    uPlayhead_ = glGetUniformLocation(program_, "uPlayhead");
-    uAspect_ = glGetUniformLocation(program_, "uAspect");
-    uPlaying_ = glGetUniformLocation(program_, "uPlaying");
+    uPlayhead_ = glGetUniformLocation(patternProgram_, "uPlayhead");
+    uAspect_ = glGetUniformLocation(patternProgram_, "uAspect");
+    uPlaying_ = glGetUniformLocation(patternProgram_, "uPlaying");
+
+    if (hasExternalTextureSupport()) {
+        videoProgram_ = linkProgram(kVertexShader, kVideoFragmentShader);
+        if (videoProgram_ != 0) {
+            uTexture_ = glGetUniformLocation(videoProgram_, "uTexture");
+            uTransform_ = glGetUniformLocation(videoProgram_, "uTransform");
+        }
+    }
 
     glGenVertexArrays(1, &vao_);
     if (vao_ == 0) {
-        glDeleteProgram(program_);
-        program_ = 0;
+        release();
         return false;
     }
     return true;
@@ -154,9 +200,13 @@ void GlCompositor::release() {
         glDeleteVertexArrays(1, &vao_);
         vao_ = 0;
     }
-    if (program_ != 0) {
-        glDeleteProgram(program_);
-        program_ = 0;
+    if (videoProgram_ != 0) {
+        glDeleteProgram(videoProgram_);
+        videoProgram_ = 0;
+    }
+    if (patternProgram_ != 0) {
+        glDeleteProgram(patternProgram_);
+        patternProgram_ = 0;
     }
 }
 
@@ -165,9 +215,13 @@ void GlCompositor::render(
     int height,
     float playhead,
     float projectAspect,
-    bool playing
+    bool playing,
+    GLuint videoTexture,
+    const float* videoTransform,
+    float videoAspect,
+    bool hasVideo
 ) {
-    if (program_ == 0 || width <= 0 || height <= 0) return;
+    if (patternProgram_ == 0 || width <= 0 || height <= 0) return;
 
     glDisable(GL_BLEND);
     glDisable(GL_DEPTH_TEST);
@@ -175,24 +229,45 @@ void GlCompositor::render(
     glViewport(0, 0, width, height);
     glClear(GL_COLOR_BUFFER_BIT);
 
-    // Letterbox the project canvas inside the view.
-    int vx = 0;
-    int vy = 0;
-    int vw = width;
-    int vh = height;
-    if (projectAspect > 0.01f) {
-        const float surfaceAspect = static_cast<float>(width) / static_cast<float>(height);
-        if (surfaceAspect > projectAspect) {
-            vw = static_cast<int>(static_cast<float>(height) * projectAspect);
-            vx = (width - vw) / 2;
-        } else {
-            vh = static_cast<int>(static_cast<float>(width) / projectAspect);
-            vy = (height - vh) / 2;
-        }
-    }
-    glViewport(vx, vy, vw, vh);
+    int px = 0;
+    int py = 0;
+    int pw = width;
+    int ph = height;
+    fitViewport(width, height, projectAspect, px, py, pw, ph);
 
-    glUseProgram(program_);
+    if (hasVideo && videoProgram_ != 0 && videoTexture != 0) {
+        int vx = px;
+        int vy = py;
+        int vw = pw;
+        int vh = ph;
+        const float srcAspect = videoAspect > 0.01f ? videoAspect : projectAspect;
+        const float viewAspect = static_cast<float>(pw) / static_cast<float>(ph);
+        if (srcAspect > viewAspect) {
+            vh = static_cast<int>(static_cast<float>(pw) / srcAspect);
+            vy += (ph - vh) / 2;
+        } else {
+            vw = static_cast<int>(static_cast<float>(ph) * srcAspect);
+            vx += (pw - vw) / 2;
+        }
+
+        glViewport(vx, vy, vw, vh);
+        glUseProgram(videoProgram_);
+        glActiveTexture(GL_TEXTURE0);
+        glBindTexture(GL_TEXTURE_EXTERNAL_OES, videoTexture);
+        glUniform1i(uTexture_, 0);
+        if (videoTransform != nullptr) {
+            glUniformMatrix4fv(uTransform_, 1, GL_FALSE, videoTransform);
+        }
+        glBindVertexArray(vao_);
+        glDrawArrays(GL_TRIANGLES, 0, 3);
+        glBindVertexArray(0);
+        glBindTexture(GL_TEXTURE_EXTERNAL_OES, 0);
+        glUseProgram(0);
+        return;
+    }
+
+    glViewport(px, py, pw, ph);
+    glUseProgram(patternProgram_);
     glUniform1f(uPlayhead_, std::fmin(std::fmax(playhead, 0.0f), 1.0f));
     glUniform1f(uAspect_, projectAspect > 0.01f ? projectAspect : 16.0f / 9.0f);
     glUniform1f(uPlaying_, playing ? 1.0f : 0.0f);

@@ -1,10 +1,11 @@
 # Architecture
 
 Status: **0.2 in development**. The Compose shell, timeline model, jog
-interaction, native EGL/GLES preview surface, project persistence, SAF import,
-trim gestures and the pure render-plan builder are in place. Native decode,
-compositing, audio and export are the next milestones; this document is the
-contract those milestones implement against.
+interaction, native EGL/GLES preview, project persistence, SAF import, trim
+gestures, render-plan builder and hardware video decode are in place and
+verified on a physical tablet. Audio mixing, proxy generation and export are
+the next milestones; this document is the contract those milestones implement
+against.
 
 ## Product decisions
 
@@ -149,9 +150,13 @@ later.
 
 ## Preview, scrub and export flows
 
-- **Paused/scrub:** engine receives playhead microseconds, resolves the frame
-  index, decodes/caches that frame, composites and swaps. The jog never waits
-  for the UI to recompose.
+- **Paused/scrub:** the UI maps the active clip to source microseconds through
+  `RenderPlanBuilder`; the engine seeks to the previous sync frame, decodes
+  forward, renders the first frame at/after the target into a SurfaceTexture and
+  swaps. The jog never waits for the UI to recompose.
+- **Surface path:** a `TextureView` SurfaceTexture feeds EGL; the decoder has a
+  separate SurfaceTexture attached to the render thread's GL context. This
+  avoids the SurfaceView/Compose hole-punching issues found on the tablet.
 - **Playing:** Kotlin owns the transport clock for the first cut
   (`PlaybackClock`), pushes playhead updates, and the engine schedules frames.
   Audio becomes the clock when the mixer lands; video follows audio PTS.
@@ -242,8 +247,8 @@ to the debug key and the workflow prints a warning.
 | Milestone | Contents |
 |---|---|
 | 0.1 | Scaffold, model, jog, timeline, native EGL test pattern, CI/CD, tests |
-| 0.2 | Import + metadata, project persistence, trim gestures, render plan; proxy/decode next |
-| 0.3 | Native decode/compositing, single-track cut/trim/split editor, MP4 export |
+| 0.2 | Import + metadata, persistence, trim gestures, render plan, native decode/scrub (verified on device) |
+| 0.3 | Audio playback/mix, proxies, transition compositing, MP4 export |
 | 0.4 | Audio track, waveform, gain/fades, AAC mux, A/V sync |
 | 0.5 | Transitions and overlay/PiP, transform inspector |
 | 0.6 | Subtitle import/edit/burn-in, export presets (9:16, 1:1, 4:5) |

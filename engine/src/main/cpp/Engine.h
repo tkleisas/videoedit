@@ -1,14 +1,18 @@
 #pragma once
 
 #include <android/native_window.h>
+#include <android/surface_texture.h>
 
 #include <atomic>
 #include <cstdint>
+#include <memory>
 #include <mutex>
+#include <optional>
 #include <thread>
 
 #include "EglCore.h"
 #include "GlCompositor.h"
+#include "VideoSource.h"
 
 namespace ve {
 
@@ -27,6 +31,22 @@ public:
 
     /** Takes ownership of a new window reference (may be null to detach). */
     void setSurface(ANativeWindow* window);
+
+    /**
+     * Takes ownership of fd and the ASurfaceTexture reference. Passing a null
+     * surface texture or negative fd clears the source.
+     */
+    void setVideoSource(
+        int fd,
+        int64_t offset,
+        int64_t length,
+        ASurfaceTexture* surfaceTexture,
+        float aspect,
+        int64_t sourceTimeUs);
+
+    void clearVideoSource();
+    void setSourceTimeMicros(int64_t micros);
+
     void setPlayheadMicros(int64_t micros);
     void setDurationMicros(int64_t micros);
     void setPlaying(bool playing);
@@ -35,6 +55,17 @@ public:
 private:
     void loop();
     void applyPendingSurface();
+    void applyPendingVideo();
+    void releasePendingVideoLocked();
+
+    struct PendingVideo {
+        int fd = -1;
+        int64_t offset = 0;
+        int64_t length = 0;
+        ASurfaceTexture* surfaceTexture = nullptr;
+        float aspect = 0.f;
+        int64_t sourceTimeUs = 0;
+    };
 
     std::thread thread_;
     std::atomic<bool> running_{true};
@@ -51,8 +82,16 @@ private:
     EglCore egl_;
     GlCompositor compositor_;
     bool compositorReady_ = false;
+    bool compositorFailed_ = false;
     bool surfaceReady_ = false;
+    bool loggedFirstFrame_ = false;
     ANativeWindow* currentWindow_ = nullptr;
+
+    std::mutex videoMutex_;
+    std::optional<PendingVideo> pendingVideo_;
+    std::unique_ptr<VideoSource> videoSource_;
+    std::atomic<int64_t> sourceTimeUs_{0};
+    int64_t lastRequestedSourceUs_ = -1;
 };
 
 }  // namespace ve

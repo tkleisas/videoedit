@@ -1,5 +1,7 @@
 package com.tkleisas.videoedit.engine
 
+import android.graphics.SurfaceTexture
+import android.os.ParcelFileDescriptor
 import android.view.Surface
 
 /**
@@ -18,6 +20,20 @@ internal object NativeBridge {
 
     @JvmStatic external fun nativeSetSurface(handle: Long, surface: Surface?)
 
+    @JvmStatic external fun nativeSetVideoSource(
+        handle: Long,
+        fd: Int,
+        offset: Long,
+        length: Long,
+        surfaceTexture: SurfaceTexture?,
+        aspect: Float,
+        sourceTimeUs: Long,
+    ): Boolean
+
+    @JvmStatic external fun nativeClearVideoSource(handle: Long)
+
+    @JvmStatic external fun nativeSetSourceTimeMicros(handle: Long, micros: Long)
+
     @JvmStatic external fun nativeSetPlayheadMicros(handle: Long, micros: Long)
 
     @JvmStatic external fun nativeSetDurationMicros(handle: Long, micros: Long)
@@ -35,9 +51,44 @@ class PreviewEngine {
 
     private val lock = Any()
     private var handle: Long = NativeBridge.nativeCreate()
+    private val surfaceTexture = SurfaceTexture(false)
 
     fun attach(surface: Surface?) = synchronized(lock) {
         if (handle != 0L) NativeBridge.nativeSetSurface(handle, surface)
+    }
+
+    /**
+     * Transfers ownership of [fd] to the engine. Returns false if the engine is
+     * gone; the fd is closed before returning.
+     */
+    fun setVideoSource(
+        fd: Int,
+        offset: Long,
+        length: Long,
+        aspect: Float,
+        sourceTimeUs: Long,
+    ): Boolean = synchronized(lock) {
+        if (handle == 0L) {
+            runCatching { ParcelFileDescriptor.adoptFd(fd).close() }
+            return false
+        }
+        NativeBridge.nativeSetVideoSource(
+            handle = handle,
+            fd = fd,
+            offset = offset,
+            length = length,
+            surfaceTexture = surfaceTexture,
+            aspect = aspect,
+            sourceTimeUs = sourceTimeUs,
+        )
+    }
+
+    fun clearVideoSource() = synchronized(lock) {
+        if (handle != 0L) NativeBridge.nativeClearVideoSource(handle)
+    }
+
+    fun setSourceTimeMicros(micros: Long) = synchronized(lock) {
+        if (handle != 0L) NativeBridge.nativeSetSourceTimeMicros(handle, micros)
     }
 
     fun setPlayheadMicros(micros: Long) = synchronized(lock) {
@@ -60,6 +111,7 @@ class PreviewEngine {
         if (handle != 0L) {
             NativeBridge.nativeDestroy(handle)
             handle = 0L
+            surfaceTexture.release()
         }
     }
 }

@@ -10,13 +10,15 @@ add_library(videoedit_engine SHARED
     jni.cpp
     Engine.cpp
     EglCore.cpp
-    GlCompositor.cpp)
+    GlCompositor.cpp
+    VideoSource.cpp)
 
 target_link_libraries(videoedit_engine PRIVATE
     android
     log
     EGL
-    GLESv3)
+    GLESv3
+    mediandk)
 
 # Android 15+ devices can use 16 KB pages.
 target_link_options(videoedit_engine PRIVATE
