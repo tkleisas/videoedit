@@ -9,7 +9,9 @@
 #include <chrono>
 #include <cstring>
 
+#include "core/FrameSelectionPolicy.h"
 #include "core/SeekPolicy.h"
+#include "core/TextureRotation.h"
 
 namespace ve {
 
@@ -62,10 +64,14 @@ void VideoSource::release() {
         fd_ = -1;
     }
     hasFrame_ = false;
+    textureUpdatePending_ = false;
     inputEos_ = false;
     outputEos_ = false;
     lastRenderedUs_ = -1;
     lastTargetUs_ = -1;
+    textureTimestampNs_ = 0;
+    rotation_ = 0;
+    loggedFirstFrame_ = false;
 }
 
 bool VideoSource::open(
@@ -125,10 +131,9 @@ bool VideoSource::open(
         return false;
     }
 
+    rotation_ = normalizedRotation(rotation);
     if (width > 0 && height > 0) {
-        displayAspect_ = (rotation % 180 == 90)
-            ? static_cast<float>(height) / static_cast<float>(width)
-            : static_cast<float>(width) / static_cast<float>(height);
+        displayAspect_ = rotatedDisplayAspect(width, height, rotation_);
     }
 
     outputWindow_ = ASurfaceTexture_acquireANativeWindow(surfaceTexture_);
@@ -266,7 +271,22 @@ bool VideoSource::renderFrameAt(int64_t targetUs) {
     if (decision.seek && !seekTo(decision.prerollUs)) {
         return false;
     }
-    lastTargetUs_ = targetUs;
+
+    FrameSelectionPolicy selection;
+    ssize_t heldPrerollIndex = -1;
+    const auto releaseHeldPreroll = [this, &heldPrerollIndex](bool render) {
+        if (heldPrerollIndex < 0) return;
+        AMediaCodec_releaseOutputBuffer(codec_, static_cast<size_t>(heldPrerollIndex), render);
+        heldPrerollIndex = -1;
+    };
+    const auto presented = [this, targetUs](int64_t presentationTimeUs) {
+        lastRenderedUs_ = presentationTimeUs;
+        lastTargetUs_ = targetUs;
+        textureUpdatePending_ = true;
+        // The producer may publish the frame asynchronously. The render loop
+        // polls updateTexture() only until this frame lands.
+        return true;
+    };
 
     const int64_t deadlineUs = nowUs() + 2'000'000;
     while (nowUs() < deadlineUs) {
@@ -291,6 +311,11 @@ bool VideoSource::renderFrameAt(int64_t targetUs) {
         if ((info.flags & AMEDIACODEC_BUFFER_FLAG_END_OF_STREAM) != 0) {
             outputEos_ = true;
             AMediaCodec_releaseOutputBuffer(codec_, static_cast<size_t>(outIndex), false);
+            const OutputFrameDecision eos = selection.endOfStream();
+            if (eos.action == OutputFrameAction::kPresentPreroll && heldPrerollIndex >= 0) {
+                releaseHeldPreroll(true);
+                return presented(eos.presentationTimeUs);
+            }
             break;
         }
         if (info.size == 0) {
@@ -298,25 +323,50 @@ bool VideoSource::renderFrameAt(int64_t targetUs) {
             continue;
         }
 
-        const bool reachedTarget = lastRenderedUs_ < 0 || info.presentationTimeUs >= targetUs;
-        if (reachedTarget) {
-            AMediaCodec_releaseOutputBuffer(codec_, static_cast<size_t>(outIndex), true);
-            lastRenderedUs_ = info.presentationTimeUs;
-            // The producer may publish the frame asynchronously. The render
-            // loop polls updateTexture() until it lands.
-            return true;
+        const OutputFrameDecision frame =
+            selection.decodedFrame(targetUs, info.presentationTimeUs);
+        if (frame.releaseHeldPreroll) {
+            releaseHeldPreroll(false);
         }
-
-        AMediaCodec_releaseOutputBuffer(codec_, static_cast<size_t>(outIndex), false);
+        switch (frame.action) {
+            case OutputFrameAction::kHoldPreroll:
+                heldPrerollIndex = outIndex;
+                break;
+            case OutputFrameAction::kPresentTarget:
+                AMediaCodec_releaseOutputBuffer(codec_, static_cast<size_t>(outIndex), true);
+                return presented(frame.presentationTimeUs);
+            case OutputFrameAction::kDiscard:
+                AMediaCodec_releaseOutputBuffer(codec_, static_cast<size_t>(outIndex), false);
+                break;
+            case OutputFrameAction::kNone:
+            case OutputFrameAction::kPresentPreroll:
+                AMediaCodec_releaseOutputBuffer(codec_, static_cast<size_t>(outIndex), false);
+                break;
+        }
     }
+
+    const OutputFrameDecision finalFrame = selection.endOfStream();
+    if (finalFrame.action == OutputFrameAction::kPresentPreroll && heldPrerollIndex >= 0) {
+        releaseHeldPreroll(true);
+        return presented(finalFrame.presentationTimeUs);
+    }
+    releaseHeldPreroll(false);
     return false;
 }
 
 bool VideoSource::updateTexture() {
-    if (surfaceTexture_ == nullptr) return false;
+    if (surfaceTexture_ == nullptr || !textureUpdatePending_) return false;
     if (ASurfaceTexture_updateTexImage(surfaceTexture_) != 0) return false;
+
+    const int64_t timestampNs = ASurfaceTexture_getTimestamp(surfaceTexture_);
+    if (hasFrame_ && timestampNs != 0 && timestampNs == textureTimestampNs_) {
+        return false;
+    }
+    textureTimestampNs_ = timestampNs;
     ASurfaceTexture_getTransformMatrix(surfaceTexture_, transform_);
+    applyTextureRotation(transform_, rotation_);
     hasFrame_ = true;
+    textureUpdatePending_ = false;
     if (!loggedFirstFrame_) {
         loggedFirstFrame_ = true;
         __android_log_print(

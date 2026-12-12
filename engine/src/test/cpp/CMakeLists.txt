@@ -19,6 +19,24 @@ target_include_directories(
     "${CMAKE_CURRENT_SOURCE_DIR}/../../main/cpp")
 add_test(NAME seek_policy COMMAND seek_policy_test)
 
+add_executable(frame_selection_test frame_selection_test.cpp)
+target_include_directories(
+    frame_selection_test PRIVATE
+    "${CMAKE_CURRENT_SOURCE_DIR}/../../main/cpp")
+add_test(NAME frame_selection COMMAND frame_selection_test)
+
+add_executable(source_request_test source_request_test.cpp)
+target_include_directories(
+    source_request_test PRIVATE
+    "${CMAKE_CURRENT_SOURCE_DIR}/../../main/cpp")
+add_test(NAME source_request COMMAND source_request_test)
+
+add_executable(texture_rotation_test texture_rotation_test.cpp)
+target_include_directories(
+    texture_rotation_test PRIVATE
+    "${CMAKE_CURRENT_SOURCE_DIR}/../../main/cpp")
+add_test(NAME texture_rotation COMMAND texture_rotation_test)
+
 add_executable(export_timeline_test export_timeline_test.cpp)
 target_include_directories(
     export_timeline_test PRIVATE

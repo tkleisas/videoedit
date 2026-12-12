@@ -4,6 +4,7 @@
 #include <android/surface_texture.h>
 
 #include <atomic>
+#include <condition_variable>
 #include <cstdint>
 #include <memory>
 #include <mutex>
@@ -13,6 +14,7 @@
 #include "EglCore.h"
 #include "GlCompositor.h"
 #include "VideoSource.h"
+#include "core/SourceRequestPolicy.h"
 
 namespace ve {
 
@@ -54,6 +56,7 @@ public:
 
 private:
     void loop();
+    void wakeRenderThread();
     void applyPendingSurface();
     void applyPendingVideo();
     void releasePendingVideoLocked();
@@ -69,6 +72,9 @@ private:
 
     std::thread thread_;
     std::atomic<bool> running_{true};
+    std::atomic<uint64_t> wakeGeneration_{0};
+    std::mutex wakeMutex_;
+    std::condition_variable wakeCondition_;
 
     std::atomic<int64_t> playheadUs_{0};
     std::atomic<int64_t> durationUs_{1};
@@ -89,6 +95,7 @@ private:
 
     std::mutex videoMutex_;
     std::optional<PendingVideo> pendingVideo_;
+    SourceRequestPolicy sourceRequests_;
     std::unique_ptr<VideoSource> videoSource_;
     std::atomic<int64_t> sourceTimeUs_{0};
     int64_t lastRequestedSourceUs_ = -1;

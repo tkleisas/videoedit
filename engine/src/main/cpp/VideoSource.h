@@ -37,8 +37,10 @@ public:
     /** Decode and present the frame covering (or following) targetUs. */
     bool renderFrameAt(int64_t targetUs);
 
-    /** Pull the latest producer frame into the GL texture (render thread). */
+    /** Pull a pending producer frame into the GL texture (render thread). */
     bool updateTexture();
+
+    bool textureUpdatePending() const { return textureUpdatePending_; }
 
     GLuint texture() const { return texture_; }
     bool hasFrame() const { return hasFrame_; }
@@ -58,11 +60,14 @@ private:
     bool attached_ = false;
     GLuint texture_ = 0;
     bool hasFrame_ = false;
+    bool textureUpdatePending_ = false;
     bool loggedFirstFrame_ = false;
     bool inputEos_ = false;
     bool outputEos_ = false;
     int64_t lastRenderedUs_ = -1;
     int64_t lastTargetUs_ = -1;
+    int64_t textureTimestampNs_ = 0;
+    int rotation_ = 0;
     float displayAspect_ = 0.f;
     float transform_[16] = {
         1.f, 0.f, 0.f, 0.f,

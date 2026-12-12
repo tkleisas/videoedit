@@ -38,6 +38,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.tkleisas.videoedit.domain.ProjectStore
 import com.tkleisas.videoedit.domain.RenderPlanBuilder
+import com.tkleisas.videoedit.domain.SrtParser
 import com.tkleisas.videoedit.engine.PreviewEngine
 import com.tkleisas.videoedit.media.AndroidMediaImporter
 import com.tkleisas.videoedit.media.MediaFdOpener
@@ -86,6 +87,47 @@ fun EditorScreen(state: EditorState, projectStore: ProjectStore) {
                     state.report("Could not read that video")
                 } else {
                     state.addMedia(media)
+                }
+            }
+        }
+    }
+
+    val audioPicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument(),
+    ) { uri ->
+        if (uri != null) {
+            persistReadPermission(context, uri)
+            state.report("Reading audio metadata…")
+            scope.launch {
+                val imported = importer.read(uri)
+                val media = imported?.let(MediaRefMapper::toMediaRef)
+                if (media == null) {
+                    state.report("Could not read that audio file")
+                } else {
+                    state.addMusic(media)
+                }
+            }
+        }
+    }
+
+    val subtitlePicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument(),
+    ) { uri ->
+        if (uri != null) {
+            persistReadPermission(context, uri)
+            state.report("Reading subtitles…")
+            scope.launch {
+                val text = withContext(Dispatchers.IO) {
+                    runCatching {
+                        context.contentResolver.openInputStream(uri)
+                            ?.bufferedReader()
+                            ?.use { it.readText() }
+                    }.getOrNull()
+                }
+                if (text.isNullOrBlank()) {
+                    state.report("Could not read that subtitle file")
+                } else {
+                    state.addSubtitles(SrtParser.parse(text))
                 }
             }
         }
@@ -200,7 +242,13 @@ fun EditorScreen(state: EditorState, projectStore: ProjectStore) {
 
         Column(Modifier.fillMaxSize()) {
             EditorHeader(
-                onImport = { picker.launch(arrayOf("video/*")) },
+                onImportVideo = { picker.launch(arrayOf("video/*")) },
+                onImportAudio = { audioPicker.launch(arrayOf("audio/*")) },
+                onImportSubtitles = {
+                    subtitlePicker.launch(
+                        arrayOf("application/x-subrip", "text/plain", "text/*"),
+                    )
+                },
                 onExport = {
                     exportPicker.launch("videoedit-${System.currentTimeMillis()}.mp4")
                 },
@@ -213,6 +261,7 @@ fun EditorScreen(state: EditorState, projectStore: ProjectStore) {
                     engine = engine,
                     compactControls = compactControls,
                     videoSourceName = decodedVideoName,
+                    subtitles = renderPlan.subtitles,
                     modifier = Modifier.weight(1f),
                 )
             } else {
@@ -220,6 +269,7 @@ fun EditorScreen(state: EditorState, projectStore: ProjectStore) {
                     state = state,
                     engine = engine,
                     videoSourceName = decodedVideoName,
+                    subtitles = renderPlan.subtitles,
                     modifier = Modifier.weight(1f),
                 )
             }
@@ -256,6 +306,7 @@ private fun WideEditor(
     engine: PreviewEngine,
     compactControls: Boolean,
     videoSourceName: String?,
+    subtitles: List<com.tkleisas.videoedit.domain.SubtitleLayer>,
     modifier: Modifier,
 ) {
     Column(modifier.fillMaxWidth()) {
@@ -266,6 +317,7 @@ private fun WideEditor(
                 playheadUs = state.playheadUs,
                 playing = state.playing,
                 videoSourceName = videoSourceName,
+                subtitles = subtitles,
                 modifier = Modifier.weight(1f).fillMaxHeight(),
             )
             ControlPanel(
@@ -286,6 +338,7 @@ private fun PortraitEditor(
     state: EditorState,
     engine: PreviewEngine,
     videoSourceName: String?,
+    subtitles: List<com.tkleisas.videoedit.domain.SubtitleLayer>,
     modifier: Modifier,
 ) {
     Column(modifier.fillMaxWidth()) {
@@ -295,6 +348,7 @@ private fun PortraitEditor(
             playheadUs = state.playheadUs,
             playing = state.playing,
             videoSourceName = videoSourceName,
+            subtitles = subtitles,
             modifier = Modifier
                 .fillMaxWidth()
                 .aspectRatio(state.project.canvas.aspectRatio),

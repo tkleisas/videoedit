@@ -22,13 +22,17 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.tkleisas.videoedit.domain.Project
+import com.tkleisas.videoedit.domain.SubtitleLayer
 import com.tkleisas.videoedit.engine.PreviewEngine
 
 /**
@@ -47,6 +51,7 @@ fun PreviewPanel(
     playheadUs: Long,
     playing: Boolean,
     videoSourceName: String?,
+    subtitles: List<SubtitleLayer>,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
@@ -154,6 +159,25 @@ fun PreviewPanel(
                 )
             }
 
+            if (subtitles.isNotEmpty()) {
+                val style = subtitles.first().style
+                Text(
+                    text = subtitles.joinToString("\n") { it.text },
+                    color = Color(style.colorArgb.toInt()),
+                    fontSize = 18.sp,
+                    lineHeight = 22.sp,
+                    textAlign = TextAlign.Center,
+                    style = TextStyle(
+                        shadow = Shadow(
+                            color = Color.Black,
+                            blurRadius = 4f,
+                        ),
+                    ),
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .padding(start = 24.dp, end = 24.dp, bottom = 46.dp),
+                )
+            }
         }
     }
 }

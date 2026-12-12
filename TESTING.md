@@ -49,6 +49,8 @@ Rules:
   corrupt-file isolation, newest-first listing.
 - `ReorderTest`: first/last/middle moves, clamping, contiguous starts,
   source preservation, transition cleanup.
+- `SrtParserTest`: standard/BOM/CRLF/dot-ms SRT, multiline text, malformed
+  blocks, ordering.
 - `ExportPlanTest`: frame count, NTSC timestamps, tail coverage.
 - `export_timeline_test` (C++): active clip and source-time mapping at clip
   boundaries and speed.
@@ -61,6 +63,11 @@ Rules:
 - `MediaRefMapperTest`: rotation normalisation, metadata mapping, bad input.
 - `timebase_test`/`seek_policy_test` (C++): host-side rational time math,
   frame round-trip and scrub seek policy.
+- `frame_selection_test`/`source_request_test` (C++): long-GOP preroll,
+  exact target selection, B-frame ordering, EOS fallback and render-thread
+  clear/reopen request generations.
+- `texture_rotation_test` (C++): display aspect and centered texture transforms
+  for 0°, 90°, 180° and 270° metadata rotation.
 - Device smoke test: SAF import, MediaCodec decode, scrub, trim, playback,
   persistence and video-only export verified on TB361FU/Android 16. See
   [docs/DEVICE_SMOKE_TEST.md](docs/DEVICE_SMOKE_TEST.md).

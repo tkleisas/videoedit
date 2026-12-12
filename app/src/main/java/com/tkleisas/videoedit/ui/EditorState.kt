@@ -11,6 +11,7 @@ import com.tkleisas.videoedit.domain.JogMath
 import com.tkleisas.videoedit.domain.MediaRef
 import com.tkleisas.videoedit.domain.Micros
 import com.tkleisas.videoedit.domain.Project
+import com.tkleisas.videoedit.domain.SubtitleCue
 import com.tkleisas.videoedit.domain.Track
 import com.tkleisas.videoedit.domain.TrackKind
 import com.tkleisas.videoedit.domain.UndoStack
@@ -23,6 +24,7 @@ import com.tkleisas.videoedit.domain.splitClip
 import com.tkleisas.videoedit.domain.track
 import com.tkleisas.videoedit.domain.trimClipIn
 import com.tkleisas.videoedit.domain.trimClipOut
+import com.tkleisas.videoedit.domain.withTrack
 import java.util.Locale
 import java.util.UUID
 
@@ -330,6 +332,51 @@ class EditorState(
         } else {
             status = "Could not add ${media.displayName}"
         }
+    }
+
+    /** Append a music/audio asset to the audio track. */
+    fun addMusic(media: MediaRef) {
+        val track = project.firstTrack(TrackKind.AUDIO)
+        if (track == null) {
+            status = "No audio track"
+            return
+        }
+        if (media.duration <= Micros.ZERO) {
+            status = "Audio has no duration"
+            return
+        }
+        val clip = Clip(
+            id = UUID.randomUUID().toString(),
+            media = media,
+            sourceIn = Micros.ZERO,
+            sourceOut = media.duration,
+            start = track.end,
+            volume = 0.8f,
+            fadeIn = Micros.ofMillis(500),
+            fadeOut = Micros.ofMillis(500),
+        )
+        edit { it.appendClip(track.id, clip) }
+        val seconds = String.format(Locale.US, "%.1f", media.duration.value / 1_000_000.0)
+        status = "Added music ${media.displayName} (${seconds}s)"
+    }
+
+    /** Replace the subtitle track with an imported cue list. Undoable. */
+    fun addSubtitles(cues: List<SubtitleCue>) {
+        if (cues.isEmpty()) {
+            status = "No subtitle cues found"
+            return
+        }
+        val track = project.firstTrack(TrackKind.SUBTITLE)
+        if (track == null) {
+            status = "No subtitle track"
+            return
+        }
+        edit {
+            it.withTrack(
+                track.copy(cues = cues.sortedBy { cue -> cue.start.value }),
+            )
+        }
+        status = "Imported ${cues.size} subtitle cues"
     }
 
     fun report(message: String) {

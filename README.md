@@ -39,14 +39,17 @@ Landscape / tablet
   clip reordering (MOVE jog mode or header buttons; contiguous starts,
   transitions that no longer touch are dropped).
 - Versioned project JSON, atomic project store and debounced autosave.
-- SAF `OpenDocument` import with persistent URI permission and real media
-  metadata (duration, size, rotation, frame rate, audio presence).
+- SAF import menu for video, music/audio and `.srt` subtitles, with persistent
+  URI permissions and real metadata (duration, size, rotation, frame rate,
+  audio presence).
+- Music clips on A1 with waveform; subtitle cues on S1 with a live preview
+  overlay. Audio playback and subtitle burn-in export are next.
 - Pure `RenderPlanBuilder` resolving clips, source time, fades, transitions
   and subtitles for a frame; the native renderer resolves the active layer and
   seeks its decoder to the mapped source time.
 - Video-only MP4 export (H.264, project canvas/fps) rendered by the native GL
   engine into a MediaCodec encoder surface and muxed with MediaMuxer.
-- 98 JVM tests including seeded property tests, native host time/seek/export
+- 104 JVM tests including seeded property tests, native host time/seek/export
   tests, CI and tag-driven releases. Device verification:
   [docs/DEVICE_SMOKE_TEST.md](docs/DEVICE_SMOKE_TEST.md).
 

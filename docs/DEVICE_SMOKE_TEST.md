@@ -20,6 +20,8 @@ device, OS, clip and observed result in the PR.
 | Export | H.264 1920×1080 30 fps, 475 frames, 15.833 s, 4.4 MB |
 | Export verification | `ffprobe`: `avg_frame_rate=30/1`, `nb_read_frames=475`; sampled frame matches source time |
 | Reorder | selected imported clip moved from slot 2 to slot 1; starts stayed contiguous; status showed **Clip moved** |
+| Audio import | 8 s MP3 appended to A1 at 12 s with waveform |
+| Subtitle import | two-cue SRT replaced S1; cue text overlaid the preview at 1 s |
 
 ## Procedure
 
@@ -62,8 +64,6 @@ device, OS, clip and observed result in the PR.
 
 - Export/preview are silent; audio playback and AAC muxing are next.
 - Export is real-time paced to avoid encoder-surface frame drops.
-- Rotation metadata affects aspect but the texture is not yet rotated in the
-  compositor.
 - HDR/10-bit and VFR sources are not normalized yet.
 - Only the topmost video layer is previewed/exported during a transition.
 - Reordering ignores/drops transitions attached to the moved clip.

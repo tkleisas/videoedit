@@ -96,8 +96,10 @@ frontend or a second consumer appears.
 - `Transition` references two adjacent clips and consumes handles. Render-plan
   validation rejects missing handles or overlapping clips.
 - Subtitle cues are stored on the subtitle track with start/end microseconds
-  and a style. SRT/VTT import maps into cues; burn-in renders through the same
-  compositor.
+  and a style. SRT import is implemented (`SrtParser`), cues render as a live
+  Compose overlay above the preview, and native burn-in during export is next.
+- Audio imports append to the audio track with a waveform and fades. Preview
+  audio mixing and AAC export are the next milestone.
 - **Time:** `Micros` is an inline value class. `Fps` is rational. Frame starts
   are converted with exact rational math, rounded up to the next microsecond so
   a frame never starts inside the previous one. UI stepping uses frame indices,
@@ -156,7 +158,10 @@ later.
 - **Paused/scrub:** the UI maps the active clip to source microseconds through
   `RenderPlanBuilder`; the engine seeks to the previous sync frame, decodes
   forward, renders the first frame at/after the target into a SurfaceTexture and
-  swaps. The jog never waits for the UI to recompose.
+  swaps. Near EOS, the closest preceding decoded frame is the fallback. While
+  paused, rendering is driven by state-change wake-ups; texture updates stop
+  after the requested frame arrives. The jog never waits for the UI to
+  recompose.
 - **Surface path:** a `TextureView` SurfaceTexture feeds EGL; the decoder has a
   separate SurfaceTexture attached to the render thread's GL context. This
   avoids the SurfaceView/Compose hole-punching issues found on the tablet.
@@ -254,7 +259,7 @@ to the debug key and the workflow prints a warning.
 |---|---|
 | 0.1 | Scaffold, model, jog, timeline, native EGL test pattern, CI/CD, tests |
 | 0.2 | Import + metadata, persistence, trim gestures, render plan, native decode/scrub (verified on device) |
-| 0.3 | Clip reorder (done), video-only MP4 export (done), audio playback/mix, proxies, transition compositing |
+| 0.3 | Clip reorder, audio import, SRT import/overlay, video-only export (done); audio playback/mix, subtitle burn-in, proxies, transitions next |
 | 0.4 | Audio track, waveform, gain/fades, AAC mux, A/V sync |
 | 0.5 | Transitions and overlay/PiP, transform inspector |
 | 0.6 | Subtitle import/edit/burn-in, export presets (9:16, 1:1, 4:5) |
