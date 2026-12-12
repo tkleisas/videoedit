@@ -1,0 +1,258 @@
+package com.tkleisas.videoedit.media
+
+import android.content.Context
+import android.graphics.SurfaceTexture
+import android.media.MediaCodec
+import android.media.MediaCodecInfo
+import android.media.MediaFormat
+import android.media.MediaMuxer
+import android.net.Uri
+import android.os.ParcelFileDescriptor
+import android.view.Surface
+import com.tkleisas.videoedit.domain.Clip
+import com.tkleisas.videoedit.domain.ExportPlan
+import com.tkleisas.videoedit.domain.Project
+import com.tkleisas.videoedit.domain.TrackKind
+import com.tkleisas.videoedit.domain.duration
+import com.tkleisas.videoedit.engine.ExportEngine
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.withContext
+import java.io.File
+import java.util.UUID
+import kotlin.coroutines.coroutineContext
+import kotlin.math.roundToInt
+
+/**
+ * Video-only MP4 export (H.264 + no audio yet). The frame schedule is
+ * [ExportPlan]; native owns decode and GL compositing into the encoder input
+ * surface; MediaMuxer owns the container.
+ *
+ * The whole render loop runs on one IO thread with no suspension points after
+ * the EGL context is created.
+ */
+class VideoExporter(private val context: Context) {
+
+    private data class PreparedClip(
+        val clip: Clip,
+        val fd: Int,
+        val fdOffset: Long,
+        val fdLength: Long,
+        val surfaceTexture: SurfaceTexture,
+        var ownershipTransferred: Boolean = false,
+    )
+
+    suspend fun export(
+        project: Project,
+        destination: Uri,
+        onProgress: (Int) -> Unit = {},
+    ): Result<Unit> = withContext(Dispatchers.IO) {
+        try {
+            exportBlocking(project, destination, onProgress)
+            Result.success(Unit)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            Result.failure(error)
+        }
+    }
+
+    private suspend fun exportBlocking(
+        project: Project,
+        destination: Uri,
+        onProgress: (Int) -> Unit,
+    ) {
+        val videoTrack = project.tracks.firstOrNull {
+            it.kind == TrackKind.VIDEO && !it.hidden && it.clips.isNotEmpty()
+        } ?: error("No video clips to export")
+
+        val width = project.canvas.width and 1.inv()
+        val height = project.canvas.height and 1.inv()
+        require(width > 0 && height > 0) { "Invalid canvas size" }
+
+        val fps = project.fps
+        val fpsInt = (fps.num.toDouble() / fps.den).roundToInt().coerceAtLeast(1)
+        val durationUs = project.duration().value
+        val frameCount = ExportPlan.frameCount(durationUs, fps)
+        require(frameCount > 0) { "Timeline is empty" }
+
+        val exportClips = videoTrack.clips.filter { clip ->
+            clip.media.uri.startsWith("content://") || clip.media.uri.startsWith("file://")
+        }
+        require(exportClips.isNotEmpty()) { "No decodable clips to export" }
+
+        val prepared = mutableListOf<PreparedClip>()
+        val temp = File(context.cacheDir, "export-${UUID.randomUUID()}.mp4")
+        var codec: MediaCodec? = null
+        var inputSurface: Surface? = null
+        var muxer: MediaMuxer? = null
+        var muxerStarted = false
+        var renderer: ExportEngine? = null
+
+        try {
+            val opener = MediaFdOpener(context)
+            for (clip in exportClips.sortedBy { it.start.value }) {
+                val opened = opener.open(Uri.parse(clip.media.uri))
+                    ?: error("Could not open ${clip.media.displayName}")
+                val surfaceTexture = SurfaceTexture(false)
+                prepared += PreparedClip(
+                    clip = clip,
+                    fd = opened.fd,
+                    fdOffset = opened.offset,
+                    fdLength = opened.length,
+                    surfaceTexture = surfaceTexture,
+                )
+            }
+
+            val format = MediaFormat.createVideoFormat(
+                MediaFormat.MIMETYPE_VIDEO_AVC,
+                width,
+                height,
+            ).apply {
+                setInteger(
+                    MediaFormat.KEY_COLOR_FORMAT,
+                    MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface,
+                )
+                setInteger(MediaFormat.KEY_BIT_RATE, bitrateFor(width, height))
+                setInteger(MediaFormat.KEY_FRAME_RATE, fpsInt)
+                setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 1)
+            }
+
+            val encoder = MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_VIDEO_AVC)
+            codec = encoder
+            encoder.configure(format, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
+            val encoderInputSurface = encoder.createInputSurface()
+            inputSurface = encoderInputSurface
+            encoder.start()
+
+            val activeMuxer = MediaMuxer(
+                temp.absolutePath,
+                MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4,
+            )
+            muxer = activeMuxer
+            val engine = ExportEngine()
+            renderer = engine
+            check(
+                engine.open(
+                    surface = encoderInputSurface,
+                    width = width,
+                    height = height,
+                    projectAspect = project.canvas.aspectRatio,
+                    durationUs = durationUs,
+                ),
+            ) { "Could not start export renderer" }
+
+            for (preparedClip in prepared) {
+                val added = engine.addClip(
+                    fd = preparedClip.fd,
+                    fdOffset = preparedClip.fdOffset,
+                    fdLength = preparedClip.fdLength,
+                    timelineStartUs = preparedClip.clip.start.value,
+                    sourceInUs = preparedClip.clip.sourceIn.value,
+                    sourceOutUs = preparedClip.clip.sourceOut.value,
+                    speed = preparedClip.clip.speed,
+                    surfaceTexture = preparedClip.surfaceTexture,
+                    aspect = preparedClip.clip.media.displayAspectRatio,
+                )
+                // The native side owns the fd whether addClip succeeded or failed.
+                preparedClip.ownershipTransferred = true
+                check(added) { "Could not add ${preparedClip.clip.media.displayName}" }
+            }
+
+            val bufferInfo = MediaCodec.BufferInfo()
+            var trackIndex = -1
+
+            fun drain(endOfStream: Boolean) {
+                val timeoutUs = if (endOfStream) 10_000L else 0L
+                while (true) {
+                    val outIndex = encoder.dequeueOutputBuffer(bufferInfo, timeoutUs)
+                    when {
+                        outIndex == MediaCodec.INFO_TRY_AGAIN_LATER -> {
+                            if (!endOfStream) return
+                        }
+
+                        outIndex == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED -> {
+                            check(!muxerStarted) { "Muxer format changed twice" }
+                            trackIndex = activeMuxer.addTrack(encoder.outputFormat)
+                            activeMuxer.start()
+                            muxerStarted = true
+                        }
+
+                        outIndex >= 0 -> {
+                            val output = encoder.getOutputBuffer(outIndex)
+                            if (
+                                output != null &&
+                                bufferInfo.size > 0 &&
+                                muxerStarted &&
+                                trackIndex >= 0
+                            ) {
+                                output.position(bufferInfo.offset)
+                                output.limit(bufferInfo.offset + bufferInfo.size)
+                                activeMuxer.writeSampleData(trackIndex, output, bufferInfo)
+                            }
+                            encoder.releaseOutputBuffer(outIndex, false)
+                            if (
+                                bufferInfo.flags and
+                                MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0
+                            ) {
+                                return
+                            }
+                        }
+                    }
+                }
+            }
+
+            for (frame in 0 until frameCount) {
+                coroutineContext.ensureActive()
+                val timeUs = ExportPlan.timeUsForFrame(frame, fps)
+                check(
+                    engine.renderFrame(
+                        timeUs = timeUs,
+                        presentationTimeNs = ExportPlan.presentationTimeNs(frame, fps),
+                    ),
+                ) { "Renderer failed at frame $frame" }
+                drain(endOfStream = false)
+                if (frame % 10L == 0L || frame == frameCount - 1) {
+                    onProgress(((frame + 1) * 100 / frameCount).toInt().coerceIn(0, 100))
+                }
+            }
+
+            encoder.signalEndOfInputStream()
+            drain(endOfStream = true)
+            check(muxerStarted) { "Encoder produced no output format" }
+
+            activeMuxer.stop()
+            muxerStarted = false
+            activeMuxer.release()
+            muxer = null
+
+            context.contentResolver.openOutputStream(destination)?.use { output ->
+                temp.inputStream().use { input -> input.copyTo(output) }
+            } ?: error("Could not open export destination")
+
+            onProgress(100)
+        } finally {
+            runCatching { renderer?.close() }
+            runCatching { codec?.stop() }
+            runCatching { codec?.release() }
+            runCatching { inputSurface?.release() }
+            runCatching { if (muxerStarted) muxer?.stop() }
+            runCatching { muxer?.release() }
+            prepared.forEach { preparedClip ->
+                if (!preparedClip.ownershipTransferred) {
+                    runCatching {
+                        ParcelFileDescriptor.adoptFd(preparedClip.fd).close()
+                    }
+                }
+                runCatching { preparedClip.surfaceTexture.release() }
+            }
+            temp.delete()
+        }
+    }
+
+    private fun bitrateFor(width: Int, height: Int): Int =
+        (width.toLong() * height.toLong() * 4L)
+            .coerceIn(2_000_000L, 24_000_000L)
+            .toInt()
+}

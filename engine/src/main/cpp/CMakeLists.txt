@@ -11,7 +11,8 @@ add_library(videoedit_engine SHARED
     Engine.cpp
     EglCore.cpp
     GlCompositor.cpp
-    VideoSource.cpp)
+    VideoSource.cpp
+    ExportSession.cpp)
 
 target_link_libraries(videoedit_engine PRIVATE
     android

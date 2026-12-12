@@ -1,3 +1,4 @@
+#define EGL_EGLEXT_PROTOTYPES
 #include "EglCore.h"
 
 #include <android/log.h>
@@ -119,6 +120,18 @@ bool EglCore::swapBuffers() {
         return false;
     }
     return true;
+}
+
+bool EglCore::setPresentationTime(int64_t nanoseconds) {
+    if (display_ == EGL_NO_DISPLAY || surface_ == EGL_NO_SURFACE) {
+        return false;
+    }
+    return eglPresentationTimeANDROID(display_, surface_, nanoseconds) == EGL_TRUE;
+}
+
+void EglCore::setSwapInterval(int interval) {
+    if (display_ == EGL_NO_DISPLAY || surface_ == EGL_NO_SURFACE) return;
+    eglSwapInterval(display_, interval);
 }
 
 void EglCore::release() {

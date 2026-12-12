@@ -41,6 +41,103 @@ internal object NativeBridge {
     @JvmStatic external fun nativeSetPlaying(handle: Long, playing: Boolean)
 
     @JvmStatic external fun nativeSetProjectAspect(handle: Long, aspect: Float)
+
+    @JvmStatic external fun nativeExportCreate(): Long
+
+    @JvmStatic external fun nativeExportDestroy(handle: Long)
+
+    @JvmStatic external fun nativeExportOpen(
+        handle: Long,
+        surface: Surface,
+        width: Int,
+        height: Int,
+        projectAspect: Float,
+        durationUs: Long,
+    ): Boolean
+
+    @JvmStatic external fun nativeExportAddClip(
+        handle: Long,
+        fd: Int,
+        fdOffset: Long,
+        fdLength: Long,
+        timelineStartUs: Long,
+        sourceInUs: Long,
+        sourceOutUs: Long,
+        speed: Double,
+        surfaceTexture: SurfaceTexture,
+        aspect: Float,
+    ): Boolean
+
+    @JvmStatic external fun nativeExportRenderFrame(
+        handle: Long,
+        timeUs: Long,
+        presentationTimeNs: Long,
+    ): Boolean
+}
+
+/**
+ * Offline renderer handle. Keep every call on the same thread; it owns an EGL
+ * context bound to that thread.
+ */
+class ExportEngine : AutoCloseable {
+
+    private var handle: Long = NativeBridge.nativeExportCreate()
+
+    fun open(
+        surface: Surface,
+        width: Int,
+        height: Int,
+        projectAspect: Float,
+        durationUs: Long,
+    ): Boolean {
+        if (handle == 0L) return false
+        return NativeBridge.nativeExportOpen(
+            handle,
+            surface,
+            width,
+            height,
+            projectAspect,
+            durationUs,
+        )
+    }
+
+    fun addClip(
+        fd: Int,
+        fdOffset: Long,
+        fdLength: Long,
+        timelineStartUs: Long,
+        sourceInUs: Long,
+        sourceOutUs: Long,
+        speed: Double,
+        surfaceTexture: SurfaceTexture,
+        aspect: Float,
+    ): Boolean {
+        if (handle == 0L) return false
+        return NativeBridge.nativeExportAddClip(
+            handle,
+            fd,
+            fdOffset,
+            fdLength,
+            timelineStartUs,
+            sourceInUs,
+            sourceOutUs,
+            speed,
+            surfaceTexture,
+            aspect,
+        )
+    }
+
+    fun renderFrame(timeUs: Long, presentationTimeNs: Long): Boolean {
+        if (handle == 0L) return false
+        return NativeBridge.nativeExportRenderFrame(handle, timeUs, presentationTimeNs)
+    }
+
+    override fun close() {
+        if (handle != 0L) {
+            NativeBridge.nativeExportDestroy(handle)
+            handle = 0L
+        }
+    }
 }
 
 /**

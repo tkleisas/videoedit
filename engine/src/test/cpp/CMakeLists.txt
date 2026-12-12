@@ -18,3 +18,9 @@ target_include_directories(
     seek_policy_test PRIVATE
     "${CMAKE_CURRENT_SOURCE_DIR}/../../main/cpp")
 add_test(NAME seek_policy COMMAND seek_policy_test)
+
+add_executable(export_timeline_test export_timeline_test.cpp)
+target_include_directories(
+    export_timeline_test PRIVATE
+    "${CMAKE_CURRENT_SOURCE_DIR}/../../main/cpp")
+add_test(NAME export_timeline COMMAND export_timeline_test)

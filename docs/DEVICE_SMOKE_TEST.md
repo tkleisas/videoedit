@@ -17,6 +17,8 @@ device, OS, clip and observed result in the PR.
 | Playback | playhead advanced 13.5 s → 16.7 s, decoded source frame advanced |
 | Persistence | force-stop/relaunch restored the trimmed 3.8 s clip |
 | Preview | test pattern and decoded frame both render; labels update |
+| Export | H.264 1920×1080 30 fps, 475 frames, 15.833 s, 4.4 MB |
+| Export verification | `ffprobe`: `avg_frame_rate=30/1`, `nb_read_frames=475`; sampled frame matches source time |
 
 ## Procedure
 
@@ -41,12 +43,24 @@ device, OS, clip and observed result in the PR.
 5. Drag within 18 dp of the clip edge; the clip duration must change and the
    preview must keep decoding. Undo/redo must restore the duration.
 6. Force-stop and relaunch; the project, clip and trim must be restored.
-7. Check `adb logcat -s VideoEditEngine VideoEditSource VideoEditGl` for errors.
+7. Tap **EXPORT**, save the MP4, then verify:
+   ```bash
+   adb pull /sdcard/Download/<file>.mp4 /tmp/out.mp4
+   ffprobe -v error -count_frames -select_streams v:0 \
+     -show_entries stream=codec_name,width,height,avg_frame_rate,nb_read_frames \
+     -of default=noprint_wrappers=1 /tmp/out.mp4
+   ```
+   Expected: H.264, project width/height, project fps, duration rounded to the
+   frame grid. Audio is absent in the current milestone.
+8. Check `adb logcat -s VideoEditEngine VideoEditSource VideoEditGl VideoEditExport`
+   for errors.
 
 ## Known gaps
 
-- No audio playback/mixing yet; video preview is silent.
+- Export/preview are silent; audio playback and AAC muxing are next.
+- Export is real-time paced to avoid encoder-surface frame drops.
 - Rotation metadata affects aspect but the texture is not yet rotated in the
   compositor.
 - HDR/10-bit and VFR sources are not normalized yet.
-- Only the topmost video layer is previewed during a transition.
+- Only the topmost video layer is previewed/exported during a transition.
+- Reordering ignores/drops transitions attached to the moved clip.

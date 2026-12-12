@@ -312,10 +312,6 @@ class EditorState(
         status = message
     }
 
-    fun exportRequested() {
-        status = "Export pipeline: native render → MediaCodec → MP4 (next milestone)"
-    }
-
     fun clearStatus() {
         status = null
     }

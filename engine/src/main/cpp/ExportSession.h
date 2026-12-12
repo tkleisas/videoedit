@@ -1,0 +1,82 @@
+#pragma once
+
+#include <android/native_window.h>
+#include <android/surface_texture.h>
+
+#include <chrono>
+#include <cstdint>
+#include <memory>
+#include <vector>
+
+#include "EglCore.h"
+#include "GlCompositor.h"
+#include "VideoSource.h"
+#include "core/ExportTimeline.h"
+
+namespace ve {
+
+/**
+ * Offline renderer for a video-only MP4. Kotlin owns the MediaCodec encoder and
+ * feeds presentation timestamps; this session owns its own EGL context and
+ * renders into the encoder's input surface. All methods must run on one thread.
+ */
+class ExportSession {
+public:
+    ExportSession() = default;
+    ~ExportSession();
+
+    ExportSession(const ExportSession&) = delete;
+    ExportSession& operator=(const ExportSession&) = delete;
+
+    bool open(
+        ANativeWindow* window,
+        int width,
+        int height,
+        float projectAspect,
+        int64_t durationUs);
+
+    /** Takes ownership of fd and the ASurfaceTexture reference. */
+    bool addClip(
+        int fd,
+        int64_t fdOffset,
+        int64_t fdLength,
+        int64_t timelineStartUs,
+        int64_t sourceInUs,
+        int64_t sourceOutUs,
+        double speed,
+        ASurfaceTexture* surfaceTexture,
+        float aspect);
+
+    bool renderFrame(int64_t timeUs, int64_t presentationTimeNs);
+    void close();
+
+private:
+    struct ExportClip {
+        ExportClipTiming timing;
+        int fd = -1;
+        int64_t fdOffset = 0;
+        int64_t fdLength = 0;
+        ASurfaceTexture* surfaceTexture = nullptr;
+        float aspect = 16.f / 9.f;
+    };
+
+    bool activateClip(int index);
+    void drawBlack();
+    void releaseClips();
+
+    ANativeWindow* window_ = nullptr;
+    EglCore egl_;
+    GlCompositor compositor_;
+    bool open_ = false;
+    int width_ = 0;
+    int height_ = 0;
+    float projectAspect_ = 16.f / 9.f;
+    int64_t durationUs_ = 1;
+    std::vector<ExportClip> clips_;
+    std::unique_ptr<VideoSource> source_;
+    int activeClip_ = -1;
+    bool paceStarted_ = false;
+    std::chrono::steady_clock::time_point paceStart_{};
+};
+
+}  // namespace ve

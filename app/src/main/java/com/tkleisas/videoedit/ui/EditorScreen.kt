@@ -1,6 +1,8 @@
 package com.tkleisas.videoedit.ui
 
 import android.net.Uri
+import android.os.Handler
+import android.os.Looper
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -23,8 +25,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -38,6 +42,7 @@ import com.tkleisas.videoedit.engine.PreviewEngine
 import com.tkleisas.videoedit.media.AndroidMediaImporter
 import com.tkleisas.videoedit.media.MediaFdOpener
 import com.tkleisas.videoedit.media.MediaRefMapper
+import com.tkleisas.videoedit.media.VideoExporter
 import com.tkleisas.videoedit.media.persistReadPermission
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
@@ -52,6 +57,7 @@ fun EditorScreen(state: EditorState, projectStore: ProjectStore) {
     val importer = remember(context) { AndroidMediaImporter(context) }
     val fdOpener = remember(context) { MediaFdOpener(context) }
     val scope = rememberCoroutineScope()
+    var exporting by remember { mutableStateOf(false) }
 
     DisposableEffect(engine) {
         onDispose { engine.release() }
@@ -81,6 +87,37 @@ fun EditorScreen(state: EditorState, projectStore: ProjectStore) {
                 } else {
                     state.addMedia(media)
                 }
+            }
+        }
+    }
+
+    val exportPicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("video/mp4"),
+    ) { destination ->
+        if (destination != null && !exporting) {
+            exporting = true
+            val snapshot = state.project
+            scope.launch {
+                state.report("Exporting video…")
+                val handler = Handler(Looper.getMainLooper())
+                val result = withContext(Dispatchers.IO) {
+                    VideoExporter(context).export(snapshot, destination) { percent ->
+                        handler.post {
+                            state.report("Exporting video… $percent%")
+                        }
+                    }
+                }
+                exporting = false
+                result.fold(
+                    onSuccess = {
+                        state.report(
+                            "Exported ${destination.lastPathSegment ?: "video"} (video only)",
+                        )
+                    },
+                    onFailure = { error ->
+                        state.report("Export failed: ${error.message}")
+                    },
+                )
             }
         }
     }
@@ -164,7 +201,10 @@ fun EditorScreen(state: EditorState, projectStore: ProjectStore) {
         Column(Modifier.fillMaxSize()) {
             EditorHeader(
                 onImport = { picker.launch(arrayOf("video/*")) },
-                onExport = state::exportRequested,
+                onExport = {
+                    exportPicker.launch("videoedit-${System.currentTimeMillis()}.mp4")
+                },
+                enabled = !exporting,
             )
 
             if (wide) {

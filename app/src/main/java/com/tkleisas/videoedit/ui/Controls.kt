@@ -29,6 +29,7 @@ import com.tkleisas.videoedit.BuildConfig
 fun EditorHeader(
     onImport: () -> Unit,
     onExport: () -> Unit,
+    enabled: Boolean = true,
 ) {
     val colors = MaterialTheme.colorScheme
     Row(
@@ -56,6 +57,7 @@ fun EditorHeader(
         Spacer(Modifier.weight(1f))
         TextButton(
             onClick = onImport,
+            enabled = enabled,
             contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
             modifier = Modifier.height(32.dp),
         ) {
@@ -64,6 +66,7 @@ fun EditorHeader(
         Spacer(Modifier.width(4.dp))
         Button(
             onClick = onExport,
+            enabled = enabled,
             contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
             modifier = Modifier.height(32.dp),
         ) {

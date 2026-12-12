@@ -47,6 +47,9 @@ Rules:
   muted/hidden tracks, subtitles, frame lookup.
 - `ProjectCodecTest`/`ProjectStoreTest`: versioning, validation, atomic writes,
   corrupt-file isolation, newest-first listing.
+- `ExportPlanTest`: frame count, NTSC timestamps, tail coverage.
+- `export_timeline_test` (C++): active clip and source-time mapping at clip
+  boundaries and speed.
 - `SerializationTest`: full project round-trip including value-class time.
 - `UndoStackTest`/`UndoStackLimitTest`: redo branch clearing and bounded history.
 - `JogMathTest`: slow/medium/fast detents, fine override, zoom clamping.
@@ -55,8 +58,8 @@ Rules:
 - `MediaRefMapperTest`: rotation normalisation, metadata mapping, bad input.
 - `timebase_test`/`seek_policy_test` (C++): host-side rational time math,
   frame round-trip and scrub seek policy.
-- Device smoke test: SAF import, MediaCodec decode, scrub, trim, playback and
-  persistence verified on TB361FU/Android 16. See
+- Device smoke test: SAF import, MediaCodec decode, scrub, trim, playback,
+  persistence and video-only export verified on TB361FU/Android 16. See
   [docs/DEVICE_SMOKE_TEST.md](docs/DEVICE_SMOKE_TEST.md).
 
 ## Running

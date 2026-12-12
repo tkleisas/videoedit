@@ -1,7 +1,10 @@
 #pragma once
 
 #include <EGL/egl.h>
+#include <EGL/eglext.h>
 #include <android/native_window.h>
+
+#include <cstdint>
 
 namespace ve {
 
@@ -22,6 +25,8 @@ public:
     void destroySurface();
     bool makeCurrent();
     bool swapBuffers();
+    bool setPresentationTime(int64_t nanoseconds);
+    void setSwapInterval(int interval);
     void release();
 
     bool hasSurface() const { return surface_ != EGL_NO_SURFACE; }

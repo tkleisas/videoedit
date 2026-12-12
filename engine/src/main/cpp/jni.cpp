@@ -7,6 +7,7 @@
 #include <unistd.h>
 
 #include "Engine.h"
+#include "ExportSession.h"
 
 namespace {
 constexpr const char* kTag = "VideoEditJni";
@@ -43,6 +44,97 @@ Java_com_tkleisas_videoedit_engine_NativeBridge_nativeSetSurface(
         ? ANativeWindow_fromSurface(env, surface)
         : nullptr;
     engine->setSurface(window);
+}
+
+extern "C" JNIEXPORT jlong JNICALL
+Java_com_tkleisas_videoedit_engine_NativeBridge_nativeExportCreate(JNIEnv*, jclass) {
+    return reinterpret_cast<jlong>(new ve::ExportSession());
+}
+
+extern "C" JNIEXPORT void JNICALL
+Java_com_tkleisas_videoedit_engine_NativeBridge_nativeExportDestroy(
+    JNIEnv*,
+    jclass,
+    jlong handle
+) {
+    delete reinterpret_cast<ve::ExportSession*>(handle);
+}
+
+extern "C" JNIEXPORT jboolean JNICALL
+Java_com_tkleisas_videoedit_engine_NativeBridge_nativeExportOpen(
+    JNIEnv* env,
+    jclass,
+    jlong handle,
+    jobject surface,
+    jint width,
+    jint height,
+    jfloat projectAspect,
+    jlong durationUs
+) {
+    auto* session = reinterpret_cast<ve::ExportSession*>(handle);
+    if (session == nullptr || surface == nullptr) return JNI_FALSE;
+
+    ANativeWindow* window = ANativeWindow_fromSurface(env, surface);
+    if (window == nullptr) return JNI_FALSE;
+
+    // ExportSession::open takes ownership of the window reference on both
+    // success and failure.
+    return session->open(window, width, height, projectAspect, durationUs)
+        ? JNI_TRUE
+        : JNI_FALSE;
+}
+
+extern "C" JNIEXPORT jboolean JNICALL
+Java_com_tkleisas_videoedit_engine_NativeBridge_nativeExportAddClip(
+    JNIEnv* env,
+    jclass,
+    jlong handle,
+    jint fd,
+    jlong fdOffset,
+    jlong fdLength,
+    jlong timelineStartUs,
+    jlong sourceInUs,
+    jlong sourceOutUs,
+    jdouble speed,
+    jobject surfaceTexture,
+    jfloat aspect
+) {
+    auto* session = reinterpret_cast<ve::ExportSession*>(handle);
+    ASurfaceTexture* nativeTexture = surfaceTexture != nullptr
+        ? ASurfaceTexture_fromSurfaceTexture(env, surfaceTexture)
+        : nullptr;
+
+    if (session == nullptr) {
+        if (fd >= 0) close(fd);
+        if (nativeTexture != nullptr) ASurfaceTexture_release(nativeTexture);
+        return JNI_FALSE;
+    }
+
+    return session->addClip(
+        fd,
+        fdOffset,
+        fdLength,
+        timelineStartUs,
+        sourceInUs,
+        sourceOutUs,
+        speed,
+        nativeTexture,
+        aspect)
+        ? JNI_TRUE
+        : JNI_FALSE;
+}
+
+extern "C" JNIEXPORT jboolean JNICALL
+Java_com_tkleisas_videoedit_engine_NativeBridge_nativeExportRenderFrame(
+    JNIEnv*,
+    jclass,
+    jlong handle,
+    jlong timeUs,
+    jlong presentationTimeNs
+) {
+    auto* session = reinterpret_cast<ve::ExportSession*>(handle);
+    if (session == nullptr) return JNI_FALSE;
+    return session->renderFrame(timeUs, presentationTimeNs) ? JNI_TRUE : JNI_FALSE;
 }
 
 extern "C" JNIEXPORT jboolean JNICALL

@@ -1,11 +1,11 @@
 # Architecture
 
-Status: **0.2 in development**. The Compose shell, timeline model, jog
+Status: **0.3 in development**. The Compose shell, timeline model, jog
 interaction, native EGL/GLES preview, project persistence, SAF import, trim
-gestures, render-plan builder and hardware video decode are in place and
-verified on a physical tablet. Audio mixing, proxy generation and export are
-the next milestones; this document is the contract those milestones implement
-against.
+gestures, render-plan builder, hardware video decode and video-only MP4 export
+are in place and verified on a physical tablet. Audio mixing, clip reordering,
+proxy generation and transition compositing are the next milestones; this
+document is the contract those milestones implement against.
 
 ## Product decisions
 
@@ -160,9 +160,12 @@ later.
 - **Playing:** Kotlin owns the transport clock for the first cut
   (`PlaybackClock`), pushes playhead updates, and the engine schedules frames.
   Audio becomes the clock when the mixer lands; video follows audio PTS.
-- **Export:** a background foreground-service job feeds a `RenderGraph`
-  snapshot. UI edits are blocked from mutating that snapshot. Progress is
-  reported as rendered frames / total frames.
+- **Export:** Kotlin owns the MediaCodec H.264 encoder and MediaMuxer;
+  `ExportSession` owns a private EGL context and renders `RenderGraph` frames
+  into the encoder input surface with EGL presentation timestamps. The current
+  build is video-only and real-time paced to avoid encoder-surface BufferQueue
+  drops; audio, foreground-service lifecycle and faster backpressure pacing are
+  next. Progress is reported as rendered frames / total frames.
 
 ## Media access and gotchas
 
@@ -248,7 +251,7 @@ to the debug key and the workflow prints a warning.
 |---|---|
 | 0.1 | Scaffold, model, jog, timeline, native EGL test pattern, CI/CD, tests |
 | 0.2 | Import + metadata, persistence, trim gestures, render plan, native decode/scrub (verified on device) |
-| 0.3 | Audio playback/mix, proxies, transition compositing, MP4 export |
+| 0.3 | Clip reorder, audio playback/mix, proxies, transition compositing, video-only MP4 export (done) |
 | 0.4 | Audio track, waveform, gain/fades, AAC mux, A/V sync |
 | 0.5 | Transitions and overlay/PiP, transform inspector |
 | 0.6 | Subtitle import/edit/burn-in, export presets (9:16, 1:1, 4:5) |
