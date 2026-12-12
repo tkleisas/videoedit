@@ -1,0 +1,257 @@
+package com.tkleisas.videoedit.ui
+
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import com.tkleisas.videoedit.data.DemoProject
+import com.tkleisas.videoedit.domain.JogMath
+import com.tkleisas.videoedit.domain.Micros
+import com.tkleisas.videoedit.domain.Project
+import com.tkleisas.videoedit.domain.Track
+import com.tkleisas.videoedit.domain.TrackKind
+import com.tkleisas.videoedit.domain.UndoStack
+import com.tkleisas.videoedit.domain.duration
+import com.tkleisas.videoedit.domain.firstTrack
+import com.tkleisas.videoedit.domain.removeClip
+import com.tkleisas.videoedit.domain.splitClip
+import com.tkleisas.videoedit.domain.track
+import com.tkleisas.videoedit.domain.trimClipOut
+import java.util.UUID
+
+enum class JogMode(val label: String) {
+    SCRUB("SCRUB"),
+    TRIM("TRIM"),
+    ZOOM("ZOOM"),
+}
+
+/**
+ * UI-facing editor state. The project is immutable; every edit goes through
+ * [edit], which records an undo snapshot and keeps the playhead in range.
+ */
+class EditorState {
+
+    var project by mutableStateOf(DemoProject.create())
+        private set
+
+    var playheadUs by mutableLongStateOf(0L)
+        private set
+
+    var playing by mutableStateOf(false)
+        private set
+
+    var selectedTrackId by mutableStateOf<String?>(null)
+        private set
+
+    var selectedClipId by mutableStateOf<String?>(null)
+        private set
+
+    var jogMode by mutableStateOf(JogMode.SCRUB)
+        private set
+
+    var fine by mutableStateOf(false)
+        private set
+
+    var zoom by mutableFloatStateOf(1f)
+        private set
+
+    var canUndo by mutableStateOf(false)
+        private set
+
+    var canRedo by mutableStateOf(false)
+        private set
+
+    var status by mutableStateOf<String?>(null)
+        private set
+
+    private val undoStack = UndoStack<Project>()
+
+    val durationUs: Long
+        get() = project.duration().value.coerceAtLeast(1L)
+
+    val videoTrack: Track?
+        get() = project.firstTrack(TrackKind.VIDEO)
+
+    fun seekTo(us: Long) {
+        playheadUs = us.coerceIn(0L, durationUs)
+    }
+
+    fun seekByFrames(frames: Long) {
+        val currentFrame = project.fps.microsToFrame(playheadUs)
+        seekTo(project.fps.framesToMicros(currentFrame + frames).value)
+    }
+
+    fun stepFrame(direction: Int) {
+        playing = false
+        seekByFrames(direction.toLong())
+    }
+
+    fun goToStart() {
+        playing = false
+        seekTo(0L)
+    }
+
+    fun goToEnd() {
+        playing = false
+        seekTo(durationUs)
+    }
+
+    fun togglePlayback() {
+        if (!playing) {
+            playheadUs = PlaybackClock.startPlayhead(playheadUs, durationUs)
+        }
+        playing = !playing
+    }
+
+    fun advanceBy(deltaUs: Long) {
+        if (!playing || deltaUs <= 0L) return
+        val tick = PlaybackClock.advance(playheadUs, durationUs, deltaUs)
+        playheadUs = tick.playheadUs
+        playing = tick.playing
+    }
+
+    fun cycleJogMode() {
+        val modes = JogMode.entries
+        jogMode = modes[(modes.indexOf(jogMode) + 1) % modes.size]
+        status = when (jogMode) {
+            JogMode.SCRUB -> "SCRUB: rotate to move by frames"
+            JogMode.TRIM -> "TRIM: select a clip, then rotate its out point"
+            JogMode.ZOOM -> "ZOOM: rotate to scale the timeline"
+        }
+    }
+
+    fun selectJogMode(mode: JogMode) {
+        jogMode = mode
+    }
+
+    fun toggleFine() {
+        fine = !fine
+        status = if (fine) "Fine mode on" else "Fine mode off"
+    }
+
+    fun onJogDetents(detents: Int, speed: Float) {
+        if (detents == 0) return
+        playing = false
+        when (jogMode) {
+            JogMode.SCRUB -> seekByFrames(JogMath.scrubFrames(detents, speed, fine))
+
+            JogMode.TRIM -> {
+                val trackId = selectedTrackId
+                val clipId = selectedClipId
+                if (trackId == null || clipId == null) {
+                    status = "Select a clip first, then use TRIM"
+                    return
+                }
+                val track = project.track(trackId) ?: return
+                val clip = track.clips.firstOrNull { it.id == clipId } ?: return
+                val frames = JogMath.trimFrames(detents, speed, fine)
+                val endFrame = project.fps.microsToFrame(clip.end.value) + frames
+                val newEnd = Micros(project.fps.framesToMicros(endFrame).value)
+                edit { it.trimClipOut(trackId, clipId, newEnd) }
+            }
+
+            JogMode.ZOOM -> zoom = JogMath.applyZoom(zoom, detents, fine)
+        }
+    }
+
+    fun changeZoom(value: Float) {
+        zoom = value.coerceIn(1f, 12f)
+    }
+
+    fun selectClip(trackId: String, clipId: String) {
+        selectedTrackId = trackId
+        selectedClipId = clipId
+    }
+
+    fun clearSelection() {
+        selectedTrackId = null
+        selectedClipId = null
+    }
+
+    fun splitAtPlayhead() {
+        val at = Micros(playheadUs)
+        val pairs = project.tracks
+            .asSequence()
+            .filter { it.kind == TrackKind.VIDEO }
+            .flatMap { track -> track.clips.asSequence().map { track to it } }
+            .toList()
+
+        val selected = pairs.firstOrNull {
+            it.second.id == selectedClipId && at > it.second.start && at < it.second.end
+        }
+        val pair = selected
+            ?: pairs.firstOrNull { at > it.second.start && at < it.second.end }
+            ?: run {
+                status = "Move the playhead over a clip to split"
+                return
+            }
+
+        val leftId = UUID.randomUUID().toString()
+        val rightId = UUID.randomUUID().toString()
+        edit { it.splitClip(pair.first.id, pair.second.id, at, leftId, rightId) }
+        selectedTrackId = pair.first.id
+        selectedClipId = rightId
+        status = "Split at ${project.fps.timecode(playheadUs)}"
+    }
+
+    fun deleteSelected() {
+        val trackId = selectedTrackId ?: return
+        val clipId = selectedClipId ?: return
+        edit { it.removeClip(trackId, clipId) }
+        clearSelection()
+        status = "Clip removed"
+    }
+
+    fun undo() {
+        val previous = undoStack.undo(project) ?: return
+        project = previous
+        afterHistoryChange()
+        status = "Undo"
+    }
+
+    fun redo() {
+        val next = undoStack.redo(project) ?: return
+        project = next
+        afterHistoryChange()
+        status = "Redo"
+    }
+
+    fun onMediaPicked(uri: String) {
+        val label = uri.substringAfterLast('/').ifEmpty { uri }
+        status = "Picked $label — import and decode land next"
+    }
+
+    fun exportRequested() {
+        status = "Export pipeline: native render → MediaCodec → MP4 (next milestone)"
+    }
+
+    fun clearStatus() {
+        status = null
+    }
+
+    private fun edit(block: (Project) -> Project) {
+        val updated = block(project)
+        if (updated == project) return
+
+        undoStack.record(project)
+        project = updated.copy(modifiedAtEpochMs = System.currentTimeMillis())
+        canUndo = undoStack.canUndo
+        canRedo = undoStack.canRedo
+        if (playheadUs > durationUs) playheadUs = durationUs
+        ensureSelectionExists()
+    }
+
+    private fun afterHistoryChange() {
+        canUndo = undoStack.canUndo
+        canRedo = undoStack.canRedo
+        if (playheadUs > durationUs) playheadUs = durationUs
+        ensureSelectionExists()
+    }
+
+    private fun ensureSelectionExists() {
+        val clipId = selectedClipId ?: return
+        val exists = project.tracks.any { track -> track.clips.any { it.id == clipId } }
+        if (!exists) clearSelection()
+    }
+}

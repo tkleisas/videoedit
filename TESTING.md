@@ -1,0 +1,104 @@
+# Testing
+
+The project is **test-driven for logic**. UI rendering is verified at the
+seams, and native/device tests cover what cannot run on the JVM. A feature is
+not done because it compiles; it is done when the failing test that describes
+it passes.
+
+## TDD workflow
+
+1. Write the smallest failing test that expresses the behaviour.
+2. Make it pass with the simplest implementation.
+3. Refactor while the test stays green.
+4. Add edge cases (empty, negative, overflow, boundary frame, end of timeline).
+5. Only then wire it into Compose/JNI.
+
+Rules:
+
+- Every pure function in `:domain` and every pure state helper in `:app` has
+  tests.
+- Every bug fix starts with a regression test that fails on the old code.
+- No `Thread.sleep`, wall-clock dependence or unseeded randomness in tests.
+  Inject a clock or use frame ticks.
+- Tests are named for behaviour: `split_preserves_source_mapping`, not
+  `testSplit2`.
+- One assertion family per test; a failing test should name the broken rule.
+
+## Test pyramid
+
+| Layer | Location | Runs | What it covers |
+|---|---|---|---|
+| Domain unit | `domain/src/test` | JVM, every CI run | time, fps, project model, split/trim, undo, jog mapping, serialization |
+| App unit | `app/src/test` | JVM, every CI run | playback clock, timeline window, state reducers, formatting |
+| Native host | `engine/src/test/cpp` | CMake/CTest, every CI run | timebase and host-testable render/audio math |
+| Compose UI | `app/src/androidTest` (next) | device/emulator | gestures, semantics, adaptive layout, jog callbacks |
+| JNI/EGL contract | `engine/src/androidTest` (next) | device | surface lifecycle, engine create/destroy, no leaks across 100 cycles |
+| Golden frames | device instrumentation (next) | device matrix | deterministic compositor output, transitions, subtitles |
+| Export validation | device + host `ffprobe` (next) | nightly/release | duration, frame count, A/V offset, codec/container metadata |
+
+### Current coverage
+
+- `TimeTest`: 30 fps, 29.97 rational rates, frame-start round-trip, timecode
+  rollover, invalid rates/canvases.
+- `TimelineOpsTest`: razor splits, source mapping, trim clamping, duration.
+- `TimelinePropertyTest`: 250 seeded splits and 250 seeded trims per run.
+- `SerializationTest`: full project round-trip including value-class time.
+- `UndoStackTest`/`UndoStackLimitTest`: redo branch clearing and bounded history.
+- `JogMathTest`: slow/medium/fast detents, fine override, zoom clamping.
+- `PlaybackClockTest`: end-of-timeline stop, restart, zero duration, bad delta.
+- `TimelineWindowTest`: zoom centring, clamping, empty timeline.
+- `timebase_test` (C++): host-side rational time math and 10k-frame round-trip.
+
+## Running
+
+```bash
+# JVM tests
+./gradlew :domain:test :app:testDebugUnitTest
+
+# Native host tests
+./scripts/test-native.sh
+
+# Everything CI runs
+./gradlew :domain:test :app:testDebugUnitTest :app:lintDebug :app:assembleDebug
+```
+
+Device tests will use:
+
+```bash
+./gradlew :app:connectedDebugAndroidTest
+```
+
+## Coverage targets
+
+| Area | Target | Rationale |
+|---|---|---|
+| `:domain` | ≥ 90% lines | edit correctness is the product |
+| Pure app helpers | ≥ 80% | math and state transitions |
+| Native `core/` | ≥ 80% | frame/audio math |
+| Compose/EGL glue | measured, not gated | verified by UI/device/golden tests |
+
+Do not chase coverage with getter tests. Uncovered lines in error paths need a
+reason, not a blanket exclusion.
+
+## Golden frames and exports
+
+- Render a fixed project (solid colours, known transition, known subtitle) at
+  fixed timestamps. Compare RGBA8 frames with a small per-channel tolerance or
+  SSIM; never compare compressed screenshots across GPU vendors.
+- Use an agnostic software reference where possible (`swiftshader`/host tests)
+  and treat device-specific GPU output as a separate compatibility suite.
+- Export tests assert: container/codec, duration within one frame, expected
+  frame count, audio stream presence, subtitle burn-in at sampled frames, and
+  A/V offset below 1 frame.
+- Keep golden assets small and generated from source scripts; review changed
+  goldens like code.
+
+## CI tiers
+
+| Tier | Trigger | Contents |
+|---|---|---|
+| PR/push | every change | domain/app unit tests, native host tests, lint, debug APK |
+| Device | nightly/manual (planned) | instrumentation, JNI lifecycle, golden frames |
+| Release | `v*.*.*` tag | all tests, lint, signed APK/AAB, GitHub Release |
+
+Flaky tests are bugs. Quarantine with an issue, do not silently retry.

@@ -1,0 +1,65 @@
+package com.tkleisas.videoedit.engine
+
+import android.view.Surface
+
+/**
+ * JNI surface of the native engine. The native side owns the EGL context and
+ * render thread; callers only attach a surface and push transport state.
+ */
+internal object NativeBridge {
+
+    init {
+        System.loadLibrary("videoedit_engine")
+    }
+
+    @JvmStatic external fun nativeCreate(): Long
+
+    @JvmStatic external fun nativeDestroy(handle: Long)
+
+    @JvmStatic external fun nativeSetSurface(handle: Long, surface: Surface?)
+
+    @JvmStatic external fun nativeSetPlayheadMicros(handle: Long, micros: Long)
+
+    @JvmStatic external fun nativeSetDurationMicros(handle: Long, micros: Long)
+
+    @JvmStatic external fun nativeSetPlaying(handle: Long, playing: Boolean)
+
+    @JvmStatic external fun nativeSetProjectAspect(handle: Long, aspect: Float)
+}
+
+/**
+ * A preview renderer bound to an Android [Surface]. Safe to call from the main
+ * thread; the native engine marshals work onto its own render thread.
+ */
+class PreviewEngine {
+
+    private val lock = Any()
+    private var handle: Long = NativeBridge.nativeCreate()
+
+    fun attach(surface: Surface?) = synchronized(lock) {
+        if (handle != 0L) NativeBridge.nativeSetSurface(handle, surface)
+    }
+
+    fun setPlayheadMicros(micros: Long) = synchronized(lock) {
+        if (handle != 0L) NativeBridge.nativeSetPlayheadMicros(handle, micros)
+    }
+
+    fun setDurationMicros(micros: Long) = synchronized(lock) {
+        if (handle != 0L) NativeBridge.nativeSetDurationMicros(handle, micros)
+    }
+
+    fun setPlaying(playing: Boolean) = synchronized(lock) {
+        if (handle != 0L) NativeBridge.nativeSetPlaying(handle, playing)
+    }
+
+    fun setProjectAspect(aspect: Float) = synchronized(lock) {
+        if (handle != 0L) NativeBridge.nativeSetProjectAspect(handle, aspect)
+    }
+
+    fun release() = synchronized(lock) {
+        if (handle != 0L) {
+            NativeBridge.nativeDestroy(handle)
+            handle = 0L
+        }
+    }
+}

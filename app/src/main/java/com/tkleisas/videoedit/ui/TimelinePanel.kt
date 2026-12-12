@@ -1,0 +1,319 @@
+package com.tkleisas.videoedit.ui
+
+import android.graphics.Paint
+import android.graphics.Typeface
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.tkleisas.videoedit.domain.Track
+import com.tkleisas.videoedit.domain.TrackKind
+import java.util.Locale
+
+private val GutterWidth = 56.dp
+
+/**
+ * Timeline canvas. Rendering is split into small draw helpers; hit-testing and
+ * window math are pure so they can be tested without Compose. Drag/trim
+ * gestures are intentionally next: tap selects a clip and seeks.
+ */
+@Composable
+fun TimelinePanel(
+    state: EditorState,
+    modifier: Modifier = Modifier,
+) {
+    val colors = MaterialTheme.colorScheme
+    val density = LocalDensity.current
+    val window = TimelineWindowMath.compute(
+        totalUs = state.durationUs,
+        zoom = state.zoom,
+        playheadUs = state.playheadUs,
+    )
+
+    val tapHandler by rememberUpdatedState<(Offset, IntSize) -> Unit> { offset, sizePx ->
+        val gutterPx = with(density) { GutterWidth.toPx() }
+        val padPx = with(density) { 8.dp.toPx() }
+        val contentWidth = (sizePx.width - gutterPx - padPx).coerceAtLeast(1f)
+        if (offset.x >= gutterPx) {
+            val fraction = ((offset.x - gutterPx) / contentWidth).coerceIn(0f, 1f)
+            val timeUs = window.timeAt(fraction)
+            val track = state.videoTrack
+            val hit = track?.clips?.firstOrNull { timeUs >= it.start.value && timeUs < it.end.value }
+            if (track != null && hit != null) {
+                state.selectClip(track.id, hit.id)
+            } else {
+                state.clearSelection()
+            }
+            state.seekTo(timeUs)
+        }
+    }
+
+    val paint = remember {
+        Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            isSubpixelText = true
+            typeface = Typeface.create("sans-serif", Typeface.NORMAL)
+        }
+    }
+    val normalTypeface = remember { Typeface.create("sans-serif", Typeface.NORMAL) }
+    val boldTypeface = remember { Typeface.create("sans-serif-medium", Typeface.BOLD) }
+
+    Column(modifier.background(colors.surface)) {
+        TimelineHeader(state, colors)
+        Box(Modifier.fillMaxWidth().height(1.dp).background(colors.outline.copy(alpha = 0.4f)))
+        Canvas(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .pointerInput(Unit) {
+                    detectTapGestures { offset -> tapHandler(offset, size) }
+                },
+        ) {
+            val gutter = GutterWidth.toPx()
+            val pad = 8.dp.toPx()
+            val rulerHeight = 26.dp.toPx()
+            val contentLeft = gutter
+            val contentWidth = (size.width - gutter - pad).coerceAtLeast(1f)
+
+            // Ruler.
+            drawRect(
+                color = colors.surfaceVariant.copy(alpha = 0.35f),
+                size = Size(size.width, rulerHeight),
+            )
+
+            val rowGap = 4.dp.toPx()
+            val trackTop = rulerHeight + 4.dp.toPx()
+            val available = (size.height - trackTop - rowGap * 2 - 4.dp.toPx()).coerceAtLeast(1f)
+            val videoHeight = available * 0.48f
+            val audioHeight = available * 0.30f
+            val subtitleHeight = available * 0.18f
+
+            val audioTop = trackTop + videoHeight + rowGap
+            val subtitleTop = audioTop + audioHeight + rowGap
+
+            fun drawText(
+                text: String,
+                x: Float,
+                y: Float,
+                color: Color,
+                textSizePx: Float,
+                bold: Boolean = false,
+            ) {
+                paint.color = color.toArgb()
+                paint.textSize = textSizePx
+                paint.typeface = if (bold) boldTypeface else normalTypeface
+                drawContext.canvas.nativeCanvas.drawText(text, x, y, paint)
+            }
+
+            fun drawTrack(
+                track: Track?,
+                top: Float,
+                height: Float,
+                fallbackName: String,
+            ) {
+                drawRoundRect(
+                    color = colors.surfaceVariant.copy(alpha = 0.38f),
+                    topLeft = Offset(0f, top),
+                    size = Size(size.width, height),
+                    cornerRadius = CornerRadius(6.dp.toPx()),
+                )
+                drawText(
+                    text = track?.name ?: fallbackName,
+                    x = 10.dp.toPx(),
+                    y = top + height / 2f + 4.dp.toPx(),
+                    color = colors.onSurface,
+                    textSizePx = 11.sp.toPx(),
+                    bold = true,
+                )
+            }
+
+            val videoTrack = state.project.tracks.firstOrNull { it.kind == TrackKind.VIDEO }
+            val audioTrack = state.project.tracks.firstOrNull { it.kind == TrackKind.AUDIO }
+            val subtitleTrack = state.project.tracks.firstOrNull { it.kind == TrackKind.SUBTITLE }
+
+            drawTrack(videoTrack, trackTop, videoHeight, "V1")
+            drawTrack(audioTrack, audioTop, audioHeight, "A1")
+            drawTrack(subtitleTrack, subtitleTop, subtitleHeight, "S1")
+
+            // Clip lanes.
+            videoTrack?.clips?.forEachIndexed { index, clip ->
+                drawVideoClip(
+                    clip = clip,
+                    index = index,
+                    selected = clip.id == state.selectedClipId,
+                    top = trackTop,
+                    height = videoHeight,
+                    window = window,
+                    contentLeft = contentLeft,
+                    contentWidth = contentWidth,
+                    colors = colors,
+                    drawText = ::drawText,
+                )
+            }
+
+            audioTrack?.clips?.forEach { clip ->
+                drawAudioClip(
+                    clip = clip,
+                    top = audioTop,
+                    height = audioHeight,
+                    window = window,
+                    contentLeft = contentLeft,
+                    contentWidth = contentWidth,
+                    accent = colors.primary,
+                    drawText = ::drawText,
+                )
+            }
+
+            subtitleTrack?.cues?.forEach { cue ->
+                if (cue.end.value > window.startUs && cue.start.value < window.endUs) {
+                    val x1 = contentLeft + window.fractionFor(cue.start.value) * contentWidth
+                    val x2 = contentLeft + window.fractionFor(cue.end.value) * contentWidth
+                    val width = (x2 - x1).coerceAtLeast(2.dp.toPx())
+                    drawRoundRect(
+                        color = colors.secondary.copy(alpha = 0.35f),
+                        topLeft = Offset(x1, subtitleTop + 3.dp.toPx()),
+                        size = Size(width, subtitleHeight - 6.dp.toPx()),
+                        cornerRadius = CornerRadius(3.dp.toPx()),
+                    )
+                    if (width > 24.dp.toPx()) {
+                        clipRect(x1 + 4.dp.toPx(), subtitleTop, x2 - 2.dp.toPx(), subtitleTop + subtitleHeight) {
+                            drawText(
+                                text = cue.text,
+                                x = x1 + 5.dp.toPx(),
+                                y = subtitleTop + subtitleHeight / 2f + 3.dp.toPx(),
+                                color = colors.onSurface,
+                                textSizePx = 9.sp.toPx(),
+                            )
+                        }
+                    }
+                }
+            }
+
+            // Ruler ticks and grid.
+            val stepUs = rulerStep(window.durationUs)
+            var tick = ((window.startUs + stepUs - 1L) / stepUs) * stepUs
+            while (tick <= window.endUs) {
+                val x = contentLeft + window.fractionFor(tick) * contentWidth
+                drawLine(
+                    color = colors.outline.copy(alpha = 0.22f),
+                    start = Offset(x, rulerHeight),
+                    end = Offset(x, size.height),
+                    strokeWidth = 1.dp.toPx(),
+                )
+                drawLine(
+                    color = colors.outline.copy(alpha = 0.9f),
+                    start = Offset(x, rulerHeight - 6.dp.toPx()),
+                    end = Offset(x, rulerHeight),
+                    strokeWidth = 1.dp.toPx(),
+                )
+                drawText(
+                    text = rulerLabel(tick, stepUs),
+                    x = x + 3.dp.toPx(),
+                    y = 13.dp.toPx(),
+                    color = colors.onSurfaceVariant,
+                    textSizePx = 9.sp.toPx(),
+                )
+                tick += stepUs
+            }
+
+            // Gutter separator.
+            drawLine(
+                color = colors.outline.copy(alpha = 0.55f),
+                start = Offset(gutter, 0f),
+                end = Offset(gutter, size.height),
+                strokeWidth = 1.dp.toPx(),
+            )
+
+            // Playhead.
+            val playheadX = contentLeft + window.fractionFor(state.playheadUs) * contentWidth
+            drawLine(
+                color = colors.primary,
+                start = Offset(playheadX, 0f),
+                end = Offset(playheadX, size.height),
+                strokeWidth = 1.5.dp.toPx(),
+            )
+            val handle = Path().apply {
+                moveTo(playheadX - 5.dp.toPx(), 0f)
+                lineTo(playheadX + 5.dp.toPx(), 0f)
+                lineTo(playheadX, 8.dp.toPx())
+                close()
+            }
+            drawPath(handle, colors.primary)
+        }
+    }
+}
+
+@Composable
+private fun TimelineHeader(state: EditorState, colors: androidx.compose.material3.ColorScheme) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(36.dp)
+            .padding(horizontal = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = "TIMELINE",
+            color = colors.primary,
+            fontSize = 10.sp,
+            letterSpacing = 1.6.sp,
+            fontWeight = FontWeight.Bold,
+            fontFamily = FontFamily.Monospace,
+        )
+        Spacer(Modifier.width(10.dp))
+        Text(
+            text = "TAP: SEEK / SELECT  ·  RING: SCRUB / TRIM / ZOOM",
+            color = colors.onSurfaceVariant,
+            fontSize = 9.sp,
+            fontFamily = FontFamily.Monospace,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+        )
+        Text(
+            text = String.format(Locale.US, "%.1f×", state.zoom),
+            color = colors.secondary,
+            fontSize = 10.sp,
+            fontFamily = FontFamily.Monospace,
+        )
+        Spacer(Modifier.width(12.dp))
+        Text(
+            text = state.project.fps.timecode(state.playheadUs),
+            color = colors.onSurface,
+            fontSize = 11.sp,
+            fontFamily = FontFamily.Monospace,
+            fontWeight = FontWeight.Bold,
+        )
+    }
+}
+
