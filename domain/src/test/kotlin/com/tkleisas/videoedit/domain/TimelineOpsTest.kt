@@ -122,4 +122,133 @@ class TimelineOpsTest {
         stack.record(3)
         assertFalse(stack.canRedo)
     }
+
+    private fun clip(
+        id: String,
+        startSeconds: Double,
+        durationSeconds: Double,
+        sourceInSeconds: Double = 0.0,
+        speed: Double = 1.0,
+    ): Clip = Clip(
+        id = id,
+        media = media,
+        sourceIn = Micros.ofSeconds(sourceInSeconds),
+        sourceOut = Micros.ofSeconds(sourceInSeconds + durationSeconds * speed),
+        start = Micros.ofSeconds(startSeconds),
+        speed = speed,
+    )
+
+    private fun projectWithClips(vararg clips: Clip): Project {
+        val base = Project.empty("multi")
+        val video = base.firstTrack(TrackKind.VIDEO)!!
+        return base.withTrack(video.copy(clips = clips.toList()))
+    }
+
+    @Test
+    fun append_clip_starts_after_the_last_clip() {
+        val base = projectWithClips(clip("a", 0.0, 4.0))
+        val trackId = base.firstTrack(TrackKind.VIDEO)!!.id
+        val appended = base.appendClip(trackId, clip("b", 0.0, 2.0))
+
+        val clips = appended.firstTrack(TrackKind.VIDEO)!!.clips
+        assertEquals(2, clips.size)
+        assertEquals(Micros.ofSeconds(4.0), clips[1].start)
+        assertEquals(Micros.ofSeconds(6.0), clips[1].end)
+    }
+
+    @Test
+    fun append_rejects_media_beyond_source_duration() {
+        val base = projectWithClips(clip("a", 0.0, 4.0))
+        val trackId = base.firstTrack(TrackKind.VIDEO)!!.id
+        val tooLong = clip("b", 0.0, 2.0).copy(sourceOut = Micros.ofSeconds(12.0))
+        assertEquals(base, base.appendClip(trackId, tooLong))
+    }
+
+    @Test
+    fun trim_in_moves_start_and_source_in() {
+        val base = projectWithClips(clip("a", 2.0, 4.0, sourceInSeconds = 1.0))
+        val trackId = base.firstTrack(TrackKind.VIDEO)!!.id
+        val trimmed = base.trimClipIn(trackId, "a", Micros.ofSeconds(3.0))
+        val result = trimmed.firstTrack(TrackKind.VIDEO)!!.clips.single()
+
+        assertEquals(Micros.ofSeconds(3.0), result.start)
+        assertEquals(Micros.ofSeconds(2.0), result.sourceIn)
+        assertEquals(Micros.ofSeconds(6.0), result.end)
+    }
+
+    @Test
+    fun trim_in_extends_using_head_handles() {
+        val base = projectWithClips(clip("a", 2.0, 4.0, sourceInSeconds = 1.0))
+        val trackId = base.firstTrack(TrackKind.VIDEO)!!.id
+        val trimmed = base.trimClipIn(trackId, "a", Micros.ofSeconds(1.0))
+        val result = trimmed.firstTrack(TrackKind.VIDEO)!!.clips.single()
+
+        assertEquals(Micros.ofSeconds(1.0), result.start)
+        assertEquals(Micros.ZERO, result.sourceIn)
+        assertEquals(Micros.ofSeconds(6.0), result.end)
+    }
+
+    @Test
+    fun trim_in_is_clamped_by_the_previous_clip() {
+        val base = projectWithClips(
+            clip("a", 0.0, 1.5),
+            clip("b", 2.0, 4.0, sourceInSeconds = 1.0),
+        )
+        val trackId = base.firstTrack(TrackKind.VIDEO)!!.id
+        val trimmed = base.trimClipIn(trackId, "b", Micros.ofSeconds(0.0))
+        val result = trimmed.firstTrack(TrackKind.VIDEO)!!.clips.first { it.id == "b" }
+
+        assertEquals(Micros.ofSeconds(1.5), result.start)
+        assertEquals(Micros.ofSeconds(0.5), result.sourceIn)
+        assertEquals(Micros.ofSeconds(6.0), result.end)
+    }
+
+    @Test
+    fun trim_out_is_clamped_by_the_next_clip() {
+        val base = projectWithClips(
+            clip("a", 0.0, 4.0),
+            clip("b", 4.0, 2.0),
+        )
+        val trackId = base.firstTrack(TrackKind.VIDEO)!!.id
+        // Move b right to create a gap, then try to extend a into it.
+        val spaced = base.updateClip(trackId, "b") { it.copy(start = Micros.ofSeconds(6.0)) }
+        val trimmed = spaced.trimClipOut(trackId, "a", Micros.ofSeconds(10.0))
+        val result = trimmed.firstTrack(TrackKind.VIDEO)!!.clips.first { it.id == "a" }
+
+        assertEquals(Micros.ofSeconds(6.0), result.end)
+        assertEquals(Micros.ofSeconds(6.0), result.sourceOut)
+    }
+
+    @Test
+    fun removing_a_clip_removes_its_transitions() {
+        val base = projectWithClips(
+            clip("a", 0.0, 4.0),
+            clip("b", 4.0, 4.0),
+        )
+        val trackId = base.firstTrack(TrackKind.VIDEO)!!.id
+        val withTransition = base.copy(
+            transitions = listOf(
+                Transition(
+                    id = "x",
+                    fromClipId = "a",
+                    toClipId = "b",
+                    kind = TransitionKind.CROSSFADE,
+                    duration = Micros.ofMillis(500),
+                )
+            ),
+        )
+        val removed = withTransition.removeClip(trackId, "a")
+        assertTrue(removed.transitions.isEmpty())
+    }
+
+    @Test
+    fun trim_out_maps_timeline_delta_through_speed() {
+        val base = projectWithClips(clip("a", 0.0, 5.0, speed = 2.0))
+        val trackId = base.firstTrack(TrackKind.VIDEO)!!.id
+        val trimmed = base.trimClipOut(trackId, "a", Micros.ofSeconds(3.0))
+        val result = trimmed.firstTrack(TrackKind.VIDEO)!!.clips.single()
+
+        assertEquals(Micros.ofSeconds(3.0), result.end)
+        assertEquals(Micros.ofSeconds(6.0), result.sourceOut)
+    }
 }

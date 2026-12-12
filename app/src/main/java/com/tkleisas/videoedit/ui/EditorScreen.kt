@@ -1,7 +1,6 @@
 package com.tkleisas.videoedit.ui
 
 import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -24,26 +23,61 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.tkleisas.videoedit.domain.ProjectStore
 import com.tkleisas.videoedit.engine.PreviewEngine
+import com.tkleisas.videoedit.media.AndroidMediaImporter
+import com.tkleisas.videoedit.media.MediaRefMapper
+import com.tkleisas.videoedit.media.persistReadPermission
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 @Composable
-fun EditorScreen(state: EditorState) {
+fun EditorScreen(state: EditorState, projectStore: ProjectStore) {
     val engine = remember { PreviewEngine() }
+    val context = LocalContext.current
+    val importer = remember(context) { AndroidMediaImporter(context) }
+    val scope = rememberCoroutineScope()
+
     DisposableEffect(engine) {
         onDispose { engine.release() }
     }
 
+    LaunchedEffect(state.project) {
+        delay(700)
+        val result = withContext(Dispatchers.IO) {
+            runCatching { projectStore.save(state.project) }
+        }
+        result.exceptionOrNull()?.let { error ->
+            state.report("Save failed: ${error.message}")
+        }
+    }
+
     val picker = rememberLauncherForActivityResult(
-        ActivityResultContracts.PickVisualMedia(),
+        ActivityResultContracts.OpenDocument(),
     ) { uri ->
-        uri?.let { state.onMediaPicked(it.toString()) }
+        if (uri != null) {
+            persistReadPermission(context, uri)
+            state.report("Reading media metadata…")
+            scope.launch {
+                val imported = importer.read(uri)
+                val media = imported?.let(MediaRefMapper::toMediaRef)
+                if (media == null) {
+                    state.report("Could not read that video")
+                } else {
+                    state.addMedia(media)
+                }
+            }
+        }
     }
 
     LaunchedEffect(state.playheadUs) {
@@ -82,11 +116,7 @@ fun EditorScreen(state: EditorState) {
 
         Column(Modifier.fillMaxSize()) {
             EditorHeader(
-                onImport = {
-                    picker.launch(
-                        PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.VideoOnly),
-                    )
-                },
+                onImport = { picker.launch(arrayOf("video/*")) },
                 onExport = state::exportRequested,
             )
 

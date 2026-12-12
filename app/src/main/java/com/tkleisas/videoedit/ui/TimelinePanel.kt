@@ -4,7 +4,8 @@ import android.graphics.Paint
 import android.graphics.Typeface
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -34,7 +35,6 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.tkleisas.videoedit.domain.Track
@@ -61,23 +61,10 @@ fun TimelinePanel(
         playheadUs = state.playheadUs,
     )
 
-    val tapHandler by rememberUpdatedState<(Offset, IntSize) -> Unit> { offset, sizePx ->
-        val gutterPx = with(density) { GutterWidth.toPx() }
-        val padPx = with(density) { 8.dp.toPx() }
-        val contentWidth = (sizePx.width - gutterPx - padPx).coerceAtLeast(1f)
-        if (offset.x >= gutterPx) {
-            val fraction = ((offset.x - gutterPx) / contentWidth).coerceIn(0f, 1f)
-            val timeUs = window.timeAt(fraction)
-            val track = state.videoTrack
-            val hit = track?.clips?.firstOrNull { timeUs >= it.start.value && timeUs < it.end.value }
-            if (track != null && hit != null) {
-                state.selectClip(track.id, hit.id)
-            } else {
-                state.clearSelection()
-            }
-            state.seekTo(timeUs)
-        }
-    }
+    val windowState = rememberUpdatedState(window)
+    val gutterPx = with(density) { GutterWidth.toPx() }
+    val padPx = with(density) { 8.dp.toPx() }
+    val trimHandlePx = with(density) { 18.dp.toPx() }
 
     val paint = remember {
         Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -96,7 +83,84 @@ fun TimelinePanel(
                 .weight(1f)
                 .fillMaxWidth()
                 .pointerInput(Unit) {
-                    detectTapGestures { offset -> tapHandler(offset, size) }
+                    awaitEachGesture {
+                        val down = awaitFirstDown(requireUnconsumed = false)
+                        val sizePx = size
+                        val contentWidth = (sizePx.width - gutterPx - padPx).coerceAtLeast(1f)
+                        val dragWindow = windowState.value
+                        val inGutter = down.position.x < gutterPx
+                        val track = state.videoTrack
+                        val hit = if (!inGutter && track != null) {
+                            TimelineGeometry.hitTest(
+                                clips = track.clips,
+                                window = dragWindow,
+                                contentLeft = gutterPx,
+                                contentWidth = contentWidth,
+                                x = down.position.x,
+                                handleWidthPx = trimHandlePx,
+                            )
+                        } else {
+                            TimelineHit(null, TimelinePart.NONE)
+                        }
+                        val trimPart = hit.part.takeIf {
+                            it == TimelinePart.TRIM_IN || it == TimelinePart.TRIM_OUT
+                        }
+
+                        fun timeAt(x: Float): Long {
+                            val fraction = ((x - gutterPx) / contentWidth).coerceIn(0f, 1f)
+                            return dragWindow.timeAt(fraction)
+                        }
+
+                        if (hit.clip != null && track != null) {
+                            state.selectClip(track.id, hit.clip.id)
+                        }
+
+                        var dragStarted = false
+                        var trimGesture = false
+                        var completed = false
+                        try {
+                            while (true) {
+                                val event = awaitPointerEvent()
+                                val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                                if (!change.pressed) {
+                                    completed = true
+                                    break
+                                }
+
+                                val moved = kotlin.math.abs(change.position.x - down.position.x)
+                                if (!dragStarted && moved > viewConfiguration.touchSlop) {
+                                    dragStarted = true
+                                    state.pausePlayback()
+                                    if (trimPart != null) {
+                                        state.beginTrimGesture()
+                                        trimGesture = true
+                                    }
+                                }
+
+                                if (dragStarted && !inGutter) {
+                                    val timeUs = timeAt(change.position.x)
+                                    when (trimPart) {
+                                        TimelinePart.TRIM_IN -> state.updateTrimIn(timeUs)
+                                        TimelinePart.TRIM_OUT -> state.updateTrimOut(timeUs)
+                                        else -> state.seekTo(timeUs)
+                                    }
+                                    change.consume()
+                                }
+                            }
+                        } finally {
+                            if (trimGesture) {
+                                if (completed) state.endTrimGesture() else state.cancelTrimGesture()
+                            }
+                            if (!dragStarted && completed && !inGutter) {
+                                if (hit.clip != null && track != null) {
+                                    state.selectClip(track.id, hit.clip.id)
+                                } else {
+                                    state.clearSelection()
+                                }
+                                state.seekTo(timeAt(down.position.x))
+                            }
+                        }
+                    }
                 },
         ) {
             val gutter = GutterWidth.toPx()
@@ -292,7 +356,7 @@ private fun TimelineHeader(state: EditorState, colors: androidx.compose.material
         )
         Spacer(Modifier.width(10.dp))
         Text(
-            text = "TAP: SEEK / SELECT  ·  RING: SCRUB / TRIM / ZOOM",
+            text = "TAP: SEEK / SELECT  ·  DRAG EDGE: TRIM  ·  RING: MODE",
             color = colors.onSurfaceVariant,
             fontSize = 9.sp,
             fontFamily = FontFamily.Monospace,

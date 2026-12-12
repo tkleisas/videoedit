@@ -57,6 +57,24 @@ internal fun DrawScope.drawVideoClip(
         style = Stroke(if (selected) 2.dp.toPx() else 1.dp.toPx()),
     )
 
+    if (selected) {
+        val gripWidth = 3.dp.toPx()
+        val gripTop = top + 9.dp.toPx()
+        val gripHeight = (height - 18.dp.toPx()).coerceAtLeast(4.dp.toPx())
+        drawRoundRect(
+            color = colors.primary,
+            topLeft = Offset(x1 + 2.dp.toPx(), gripTop),
+            size = Size(gripWidth, gripHeight),
+            cornerRadius = CornerRadius(2.dp.toPx()),
+        )
+        drawRoundRect(
+            color = colors.primary,
+            topLeft = Offset(x2 - gripWidth - 2.dp.toPx(), gripTop),
+            size = Size(gripWidth, gripHeight),
+            cornerRadius = CornerRadius(2.dp.toPx()),
+        )
+    }
+
     if (width > 30.dp.toPx()) {
         clipRect(x1 + 5.dp.toPx(), top, x2 - 3.dp.toPx(), top + height) {
             drawText(

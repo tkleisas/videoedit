@@ -5,9 +5,12 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.remember
+import com.tkleisas.videoedit.data.DemoProject
+import com.tkleisas.videoedit.domain.ProjectStore
 import com.tkleisas.videoedit.ui.EditorScreen
 import com.tkleisas.videoedit.ui.EditorState
 import com.tkleisas.videoedit.ui.VideoEditTheme
+import java.io.File
 
 class MainActivity : ComponentActivity() {
 
@@ -16,8 +19,14 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         setContent {
             VideoEditTheme {
-                val state = remember { EditorState() }
-                EditorScreen(state)
+                val store = remember {
+                    ProjectStore(File(filesDir, "projects"))
+                }
+                val initialProject = remember {
+                    store.loadMostRecent() ?: DemoProject.create()
+                }
+                val state = remember { EditorState(initialProject) }
+                EditorScreen(state, store)
             }
         }
     }

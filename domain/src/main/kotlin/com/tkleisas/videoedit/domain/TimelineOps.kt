@@ -21,7 +21,25 @@ fun Project.updateClip(trackId: String, clipId: String, transform: (Clip) -> Cli
 
 fun Project.removeClip(trackId: String, clipId: String): Project {
     val track = track(trackId) ?: return this
-    return withTrack(track.copy(clips = track.clips.filterNot { it.id == clipId }))
+    val withoutClip = track.copy(clips = track.clips.filterNot { it.id == clipId })
+    return withTrack(withoutClip).copy(
+        transitions = transitions.filterNot {
+            it.fromClipId == clipId || it.toClipId == clipId
+        },
+    )
+}
+
+/**
+ * Append a clip after the last clip on a track. Used by import and paste. The
+ * clip keeps its source range; its timeline start is assigned here.
+ */
+fun Project.appendClip(trackId: String, clip: Clip): Project {
+    val track = track(trackId) ?: return this
+    if (clip.sourceOut > clip.media.duration) return this
+    val placed = clip.copy(start = track.end)
+    return withTrack(
+        track.copy(clips = (track.clips + placed).sortedBy { it.start.value }),
+    )
 }
 
 /**
@@ -68,18 +86,57 @@ fun Project.splitClip(
 }
 
 /**
+ * Trim the left edge of a clip. The source in point follows the edge at the
+ * clip's speed. Extending uses available source handles but is clamped by the
+ * previous clip so tracks cannot silently overlap.
+ */
+fun Project.trimClipIn(trackId: String, clipId: String, newStart: Micros): Project {
+    val track = track(trackId) ?: return this
+    val clip = track.clips.firstOrNull { it.id == clipId } ?: return this
+
+    val frame = Micros(fps.frameDurationMicros)
+    val previousEnd = track.clips
+        .filter { it.id != clipId && it.end <= clip.start }
+        .maxOfOrNull { it.end } ?: Micros.ZERO
+    val leftHandle = Micros((clip.sourceIn.value / clip.speed).toLong())
+    val minimumStart = maxOf(Micros.ZERO, clip.start - leftHandle, previousEnd)
+    val maximumStart = clip.end - frame
+    if (maximumStart <= minimumStart) return this
+
+    val clampedStart = newStart.coerceIn(minimumStart, maximumStart)
+    if (clampedStart == clip.start) return this
+
+    val delta = clampedStart - clip.start
+    val newSourceIn = clip.sourceIn + Micros((delta.value * clip.speed).toLong())
+    if (newSourceIn < Micros.ZERO || newSourceIn >= clip.sourceOut) return this
+
+    val newDuration = clip.end - clampedStart
+    val updated = clip.copy(
+        start = clampedStart,
+        sourceIn = newSourceIn,
+        fadeIn = clip.fadeIn.coerceAtMost(newDuration / 2),
+    )
+    return withTrack(track.copy(clips = track.clips.map { if (it.id == clipId) updated else it }))
+}
+
+/**
  * Trim the right edge of a clip. The source out point follows the timeline
- * edge at the clip's speed. The edit is rejected if it would collapse the clip
- * or run past the media's available duration.
+ * edge at the clip's speed. Extending uses available source handles but is
+ * clamped by the next clip and the media duration.
  */
 fun Project.trimClipOut(trackId: String, clipId: String, newEnd: Micros): Project {
     val track = track(trackId) ?: return this
     val clip = track.clips.firstOrNull { it.id == clipId } ?: return this
 
-    val frame = fps.frameDurationMicros
-    val minimumEnd = clip.start + Micros(frame)
-    val maximumEnd = clip.start + mediaDurationAtSpeed(clip)
+    val frame = Micros(fps.frameDurationMicros)
+    val minimumEnd = clip.start + frame
+    val nextStart = track.clips
+        .filter { it.id != clipId && it.start >= clip.end }
+        .minOfOrNull { it.start } ?: Micros(Long.MAX_VALUE)
+    val mediaEnd = clip.start + mediaDurationAtSpeed(clip)
+    val maximumEnd = minOf(mediaEnd, nextStart)
     if (maximumEnd <= minimumEnd) return this
+
     val clampedEnd = newEnd.coerceIn(minimumEnd, maximumEnd)
     if (clampedEnd == clip.end) return this
 
@@ -87,7 +144,10 @@ fun Project.trimClipOut(trackId: String, clipId: String, newEnd: Micros): Projec
     val newSourceOut = clip.sourceIn + Micros((newDuration.value * clip.speed).toLong())
     if (newSourceOut <= clip.sourceIn || newSourceOut > clip.media.duration) return this
 
-    val updated = clip.copy(sourceOut = newSourceOut, fadeOut = clip.fadeOut.coerceAtMost(newDuration / 2))
+    val updated = clip.copy(
+        sourceOut = newSourceOut,
+        fadeOut = clip.fadeOut.coerceAtMost(newDuration / 2),
+    )
     return withTrack(track.copy(clips = track.clips.map { if (it.id == clipId) updated else it }))
 }
 

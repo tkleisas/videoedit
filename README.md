@@ -7,10 +7,11 @@ A local-first video editor for Android phones and tablets, built with Kotlin,
 Jetpack Compose and a native C++ GL renderer. The jog dial is a primary input:
 scrub, trim and zoom without leaving the timeline.
 
-**Status: 0.1.0 scaffold.** The adaptive Compose shell, immutable timeline
-model, undo, jog interaction, timeline canvas and Android EGL/GLES preview
-surface are working. Decode, compositing, audio and export are the next
-milestones. No network access, accounts or analytics.
+**Status: 0.2 in development.** The adaptive Compose shell, immutable timeline
+model, undo, jog interaction, timeline canvas, project persistence, real media
+import, trim handles and a tested render-plan builder are working. Native
+decode/compositing, audio and export are the next milestones. No network
+access, accounts or analytics.
 
 ```
 Landscape / tablet
@@ -24,19 +25,23 @@ Landscape / tablet
 └────────────────────────────────────────────────────┘
 ```
 
-## What works in 0.1
+## What works in 0.1 / 0.2
 
 - Compose UI with landscape/tablet and portrait layouts.
 - Native `SurfaceView` → EGL → GLES 3.0 preview (test pattern, playhead).
 - Reusable jog dial: scrub, trim, zoom, fine mode, velocity, haptics, hub
   transport.
 - Immutable project model with rational frame rate, integer-microsecond time,
-  split/trim operations, snapshot undo.
+  split/trim-in/trim-out operations, snapshot undo.
 - Timeline canvas with clips, audio waveform placeholder, subtitle cues,
-  ruler, playhead, tap-to-seek/select.
-- System Photo Picker import entry point (media pipeline next).
-- JVM unit tests, seeded property tests, native host time tests, CI and
-  tag-driven releases.
+  ruler, playhead, tap-to-seek/select and draggable trim handles.
+- Versioned project JSON, atomic project store and debounced autosave.
+- SAF `OpenDocument` import with persistent URI permission and real media
+  metadata (duration, size, rotation, frame rate, audio presence).
+- Pure `RenderPlanBuilder` resolving clips, source time, fades, transitions
+  and subtitles for a frame; the native renderer will consume this next.
+- JVM unit tests including seeded property tests, native host time tests, CI
+  and tag-driven releases.
 
 ## Build
 

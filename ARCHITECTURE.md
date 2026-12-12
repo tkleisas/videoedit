@@ -1,9 +1,10 @@
 # Architecture
 
-Status: **v0.1.0 scaffold**. The Compose shell, timeline model, jog interaction
-and native EGL/GLES preview surface are in place. Media decode, compositing,
-audio and export are the next milestones; this document is the contract those
-milestones implement against.
+Status: **0.2 in development**. The Compose shell, timeline model, jog
+interaction, native EGL/GLES preview surface, project persistence, SAF import,
+trim gestures and the pure render-plan builder are in place. Native decode,
+compositing, audio and export are the next milestones; this document is the
+contract those milestones implement against.
 
 ## Product decisions
 
@@ -241,8 +242,8 @@ to the debug key and the workflow prints a warning.
 | Milestone | Contents |
 |---|---|
 | 0.1 | Scaffold, model, jog, timeline, native EGL test pattern, CI/CD, tests |
-| 0.2 | Import + metadata, proxy generation, frame-accurate scrub, native decode |
-| 0.3 | Single-track cut/trim/split editor, project persistence, MP4 export |
+| 0.2 | Import + metadata, project persistence, trim gestures, render plan; proxy/decode next |
+| 0.3 | Native decode/compositing, single-track cut/trim/split editor, MP4 export |
 | 0.4 | Audio track, waveform, gain/fades, AAC mux, A/V sync |
 | 0.5 | Transitions and overlay/PiP, transform inspector |
 | 0.6 | Subtitle import/edit/burn-in, export presets (9:16, 1:1, 4:5) |

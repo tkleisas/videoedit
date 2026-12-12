@@ -6,18 +6,23 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.tkleisas.videoedit.data.DemoProject
+import com.tkleisas.videoedit.domain.Clip
 import com.tkleisas.videoedit.domain.JogMath
+import com.tkleisas.videoedit.domain.MediaRef
 import com.tkleisas.videoedit.domain.Micros
 import com.tkleisas.videoedit.domain.Project
 import com.tkleisas.videoedit.domain.Track
 import com.tkleisas.videoedit.domain.TrackKind
 import com.tkleisas.videoedit.domain.UndoStack
+import com.tkleisas.videoedit.domain.appendClip
 import com.tkleisas.videoedit.domain.duration
 import com.tkleisas.videoedit.domain.firstTrack
 import com.tkleisas.videoedit.domain.removeClip
 import com.tkleisas.videoedit.domain.splitClip
 import com.tkleisas.videoedit.domain.track
+import com.tkleisas.videoedit.domain.trimClipIn
 import com.tkleisas.videoedit.domain.trimClipOut
+import java.util.Locale
 import java.util.UUID
 
 enum class JogMode(val label: String) {
@@ -30,9 +35,11 @@ enum class JogMode(val label: String) {
  * UI-facing editor state. The project is immutable; every edit goes through
  * [edit], which records an undo snapshot and keeps the playhead in range.
  */
-class EditorState {
+class EditorState(
+    initialProject: Project = DemoProject.create(),
+) {
 
-    var project by mutableStateOf(DemoProject.create())
+    var project by mutableStateOf(initialProject)
         private set
 
     var playheadUs by mutableLongStateOf(0L)
@@ -66,6 +73,7 @@ class EditorState {
         private set
 
     private val undoStack = UndoStack<Project>()
+    private var gestureBaseline: Project? = null
 
     val durationUs: Long
         get() = project.duration().value.coerceAtLeast(1L)
@@ -102,6 +110,10 @@ class EditorState {
             playheadUs = PlaybackClock.startPlayhead(playheadUs, durationUs)
         }
         playing = !playing
+    }
+
+    fun pausePlayback() {
+        playing = false
     }
 
     fun advanceBy(deltaUs: Long) {
@@ -169,6 +181,51 @@ class EditorState {
         selectedClipId = null
     }
 
+    /** Capture one undo snapshot for an entire trim drag. */
+    fun beginTrimGesture() {
+        if (gestureBaseline == null) {
+            playing = false
+            gestureBaseline = project
+        }
+    }
+
+    fun updateTrimIn(newStartUs: Long) {
+        val trackId = selectedTrackId ?: return
+        val clipId = selectedClipId ?: return
+        gestureEdit { it.trimClipIn(trackId, clipId, Micros(newStartUs)) }
+    }
+
+    fun updateTrimOut(newEndUs: Long) {
+        val trackId = selectedTrackId ?: return
+        val clipId = selectedClipId ?: return
+        gestureEdit { it.trimClipOut(trackId, clipId, Micros(newEndUs)) }
+    }
+
+    fun endTrimGesture() {
+        val baseline = gestureBaseline ?: return
+        gestureBaseline = null
+        if (project == baseline) return
+
+        undoStack.record(baseline)
+        project = project.copy(modifiedAtEpochMs = System.currentTimeMillis())
+        canUndo = undoStack.canUndo
+        canRedo = undoStack.canRedo
+        if (playheadUs > durationUs) playheadUs = durationUs
+        ensureSelectionExists()
+    }
+
+    fun cancelTrimGesture() {
+        val baseline = gestureBaseline ?: return
+        gestureBaseline = null
+        project = baseline
+    }
+
+    private fun gestureEdit(block: (Project) -> Project) {
+        if (gestureBaseline == null) return
+        project = block(project)
+        if (playheadUs > durationUs) playheadUs = durationUs
+    }
+
     fun splitAtPlayhead() {
         val at = Micros(playheadUs)
         val pairs = project.tracks
@@ -217,9 +274,42 @@ class EditorState {
         status = "Redo"
     }
 
-    fun onMediaPicked(uri: String) {
-        val label = uri.substringAfterLast('/').ifEmpty { uri }
-        status = "Picked $label — import and decode land next"
+    /** Append a picked asset to the video track and select it. */
+    fun addMedia(media: MediaRef) {
+        val track = project.firstTrack(TrackKind.VIDEO)
+        if (track == null) {
+            status = "No video track"
+            return
+        }
+        if (media.duration <= Micros.ZERO) {
+            status = "Media has no duration"
+            return
+        }
+
+        val clipId = UUID.randomUUID().toString()
+        val insertAt = track.end
+        val clip = Clip(
+            id = clipId,
+            media = media,
+            sourceIn = Micros.ZERO,
+            sourceOut = media.duration,
+            start = insertAt,
+        )
+        edit { it.appendClip(track.id, clip) }
+
+        if (videoTrack?.clips?.any { it.id == clipId } == true) {
+            selectedTrackId = track.id
+            selectedClipId = clipId
+            seekTo(insertAt.value)
+            val seconds = String.format(Locale.US, "%.1f", media.duration.value / 1_000_000.0)
+            status = "Added ${media.displayName} (${seconds}s)"
+        } else {
+            status = "Could not add ${media.displayName}"
+        }
+    }
+
+    fun report(message: String) {
+        status = message
     }
 
     fun exportRequested() {

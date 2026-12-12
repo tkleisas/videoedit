@@ -40,13 +40,19 @@ Rules:
 
 - `TimeTest`: 30 fps, 29.97 rational rates, frame-start round-trip, timecode
   rollover, invalid rates/canvases.
-- `TimelineOpsTest`: razor splits, source mapping, trim clamping, duration.
+- `TimelineOpsTest`: razor splits, source mapping, trim-in/out clamping,
+  append, transition cleanup, duration.
 - `TimelinePropertyTest`: 250 seeded splits and 250 seeded trims per run.
+- `RenderPlanTest`: source-time mapping, speed, centred transitions, fades,
+  muted/hidden tracks, subtitles, frame lookup.
+- `ProjectCodecTest`/`ProjectStoreTest`: versioning, validation, atomic writes,
+  corrupt-file isolation, newest-first listing.
 - `SerializationTest`: full project round-trip including value-class time.
 - `UndoStackTest`/`UndoStackLimitTest`: redo branch clearing and bounded history.
 - `JogMathTest`: slow/medium/fast detents, fine override, zoom clamping.
 - `PlaybackClockTest`: end-of-timeline stop, restart, zero duration, bad delta.
-- `TimelineWindowTest`: zoom centring, clamping, empty timeline.
+- `TimelineWindowTest`/`TimelineGeometryTest`: zoom, hit testing, trim handles.
+- `MediaRefMapperTest`: rotation normalisation, metadata mapping, bad input.
 - `timebase_test` (C++): host-side rational time math and 10k-frame round-trip.
 
 ## Running
