@@ -35,7 +35,9 @@ Landscape / tablet
 - Immutable project model with rational frame rate, integer-microsecond time,
   split/trim-in/trim-out operations, snapshot undo.
 - Timeline canvas with clips, audio waveform placeholder, subtitle cues,
-  ruler, playhead, tap-to-seek/select and draggable trim handles.
+  ruler, playhead, tap-to-seek/select, draggable trim handles and magnetic
+  clip reordering (MOVE jog mode or header buttons; contiguous starts,
+  transitions that no longer touch are dropped).
 - Versioned project JSON, atomic project store and debounced autosave.
 - SAF `OpenDocument` import with persistent URI permission and real media
   metadata (duration, size, rotation, frame rate, audio presence).
@@ -44,7 +46,7 @@ Landscape / tablet
   seeks its decoder to the mapped source time.
 - Video-only MP4 export (H.264, project canvas/fps) rendered by the native GL
   engine into a MediaCodec encoder surface and muxed with MediaMuxer.
-- 85 JVM tests including seeded property tests, native host time/seek/export
+- 98 JVM tests including seeded property tests, native host time/seek/export
   tests, CI and tag-driven releases. Device verification:
   [docs/DEVICE_SMOKE_TEST.md](docs/DEVICE_SMOKE_TEST.md).
 

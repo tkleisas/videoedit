@@ -47,6 +47,8 @@ Rules:
   muted/hidden tracks, subtitles, frame lookup.
 - `ProjectCodecTest`/`ProjectStoreTest`: versioning, validation, atomic writes,
   corrupt-file isolation, newest-first listing.
+- `ReorderTest`: first/last/middle moves, clamping, contiguous starts,
+  source preservation, transition cleanup.
 - `ExportPlanTest`: frame count, NTSC timestamps, tail coverage.
 - `export_timeline_test` (C++): active clip and source-time mapping at clip
   boundaries and speed.
@@ -54,7 +56,8 @@ Rules:
 - `UndoStackTest`/`UndoStackLimitTest`: redo branch clearing and bounded history.
 - `JogMathTest`: slow/medium/fast detents, fine override, zoom clamping.
 - `PlaybackClockTest`: end-of-timeline stop, restart, zero duration, bad delta.
-- `TimelineWindowTest`/`TimelineGeometryTest`: zoom, hit testing, trim handles.
+- `TimelineWindowTest`/`TimelineGeometryTest`/`TimelineReorderGeometryTest`:
+  zoom, hit testing, trim handles, target slot calculation.
 - `MediaRefMapperTest`: rotation normalisation, metadata mapping, bad input.
 - `timebase_test`/`seek_policy_test` (C++): host-side rational time math,
   frame round-trip and scrub seek policy.

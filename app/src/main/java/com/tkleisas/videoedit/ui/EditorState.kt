@@ -18,6 +18,7 @@ import com.tkleisas.videoedit.domain.appendClip
 import com.tkleisas.videoedit.domain.duration
 import com.tkleisas.videoedit.domain.firstTrack
 import com.tkleisas.videoedit.domain.removeClip
+import com.tkleisas.videoedit.domain.reorderClipBy
 import com.tkleisas.videoedit.domain.splitClip
 import com.tkleisas.videoedit.domain.track
 import com.tkleisas.videoedit.domain.trimClipIn
@@ -29,6 +30,7 @@ enum class JogMode(val label: String) {
     SCRUB("SCRUB"),
     TRIM("TRIM"),
     ZOOM("ZOOM"),
+    MOVE("MOVE"),
 }
 
 /**
@@ -130,6 +132,7 @@ class EditorState(
             JogMode.SCRUB -> "SCRUB: rotate to move by frames"
             JogMode.TRIM -> "TRIM: select a clip, then rotate its out point"
             JogMode.ZOOM -> "ZOOM: rotate to scale the timeline"
+            JogMode.MOVE -> "MOVE: rotate to reorder the selected clip"
         }
     }
 
@@ -164,6 +167,27 @@ class EditorState(
             }
 
             JogMode.ZOOM -> zoom = JogMath.applyZoom(zoom, detents, fine)
+
+            JogMode.MOVE -> moveSelectedBy(detents)
+        }
+    }
+
+    /**
+     * Move the selected clip one or more slots. Magnetic reorder recomputes
+     * contiguous starts and drops transitions that no longer touch.
+     */
+    fun moveSelectedBy(delta: Int) {
+        val trackId = selectedTrackId
+        val clipId = selectedClipId
+        if (trackId == null || clipId == null) {
+            status = "Select a clip to move"
+            return
+        }
+        val before = project
+        edit { it.reorderClipBy(trackId, clipId, delta) }
+        if (project != before) {
+            playing = false
+            status = "Clip moved"
         }
     }
 

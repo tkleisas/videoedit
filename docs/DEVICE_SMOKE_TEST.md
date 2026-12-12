@@ -19,6 +19,7 @@ device, OS, clip and observed result in the PR.
 | Preview | test pattern and decoded frame both render; labels update |
 | Export | H.264 1920×1080 30 fps, 475 frames, 15.833 s, 4.4 MB |
 | Export verification | `ffprobe`: `avg_frame_rate=30/1`, `nb_read_frames=475`; sampled frame matches source time |
+| Reorder | selected imported clip moved from slot 2 to slot 1; starts stayed contiguous; status showed **Clip moved** |
 
 ## Procedure
 
@@ -41,7 +42,9 @@ device, OS, clip and observed result in the PR.
 4. Tap inside the clip; the source time in the burned-in test pattern must match
    the playhead offset. Tap **PLAY** and confirm the frame advances.
 5. Drag within 18 dp of the clip edge; the clip duration must change and the
-   preview must keep decoding. Undo/redo must restore the duration.
+   preview must keep decoding. Undo/redo must restore the duration. Select a
+   clip and use **MOVE ◀ / MOVE ▶** (or the MOVE jog mode); the clip must swap
+   slots and starts must remain contiguous.
 6. Force-stop and relaunch; the project, clip and trim must be restored.
 7. Tap **EXPORT**, save the MP4, then verify:
    ```bash

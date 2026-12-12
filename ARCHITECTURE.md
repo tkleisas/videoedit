@@ -102,6 +102,9 @@ frontend or a second consumer appears.
   are converted with exact rational math, rounded up to the next microsecond so
   a frame never starts inside the previous one. UI stepping uses frame indices,
   not repeated `+ frameDuration`.
+- **Reorder:** magnetic within a track. The clip is removed/inserted at the
+  target slot, starts are recomputed contiguously from zero, source ranges are
+  preserved, and transitions whose clips are no longer adjacent are dropped.
 - **Undo:** `UndoStack<Project>` with a 100-snapshot default. Every edit goes
   through `EditorState.edit`, which records the pre-edit value and clamps the
   playhead.
@@ -198,7 +201,7 @@ The jog is a context encoder:
 
 | Input | Action |
 |---|---|
-| Ring rotate | scrub by frames, trim the selected clip, zoom the timeline, or adjust the focused inspector value |
+| Ring rotate | scrub by frames, trim the selected clip, zoom the timeline, reorder the selected clip, or adjust the focused inspector value |
 | Ring tap | cycle mode |
 | Ring hold | toggle fine mode |
 | Hub tap | play/pause |
@@ -251,7 +254,7 @@ to the debug key and the workflow prints a warning.
 |---|---|
 | 0.1 | Scaffold, model, jog, timeline, native EGL test pattern, CI/CD, tests |
 | 0.2 | Import + metadata, persistence, trim gestures, render plan, native decode/scrub (verified on device) |
-| 0.3 | Clip reorder, audio playback/mix, proxies, transition compositing, video-only MP4 export (done) |
+| 0.3 | Clip reorder (done), video-only MP4 export (done), audio playback/mix, proxies, transition compositing |
 | 0.4 | Audio track, waveform, gain/fades, AAC mux, A/V sync |
 | 0.5 | Transitions and overlay/PiP, transform inspector |
 | 0.6 | Subtitle import/edit/burn-in, export presets (9:16, 1:1, 4:5) |
