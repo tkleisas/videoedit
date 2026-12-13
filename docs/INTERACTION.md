@@ -144,7 +144,17 @@ Add a **Transform** inspector for the selected clip:
   the first active cue for now.
 - A cue list with overlap warnings and SRT export comes later.
 
-## 7. Implementation order
+## 7. Export lifecycle (implemented)
+
+- Export runs in an application-scoped controller, not a composable scope.
+- A media-processing foreground service shows an ongoing progress notification
+  and keeps the process alive; below API 34 it uses the dataSync type.
+- Backgrounding the editor or recreating the activity does not cancel an
+  export. Starting a second export while one is running is ignored.
+- Android 13+ asks for notification permission when the export dialog opens;
+  denying it does not block the export itself.
+
+## 8. Implementation order
 
 1. Settings dialog + full screen persistence.
 2. Timeline pinch/± zoom.

@@ -45,6 +45,7 @@ device, OS, clip and observed result in the PR.
 | Slide preview | SLIDE LEFT at the cut shows the incoming clip on the right, outgoing on the left |
 | Slide export | 720p MP4 frame at 25.95 s shows the incoming test2 bars on the right with a clean seam |
 | Transition audio | 720p export: 0.2 s RMS around the 18 s cut is about 3 dB below the steady clip; 26 s cut is about 4 dB below |
+| Background export | started a 32 s export, pressed Home after 3 s; `dumpsys activity services` showed ExportService foreground with type `0x2000`; the 13.4 MB MP4 completed and probed at 32.04 s |
 
 ## Procedure
 

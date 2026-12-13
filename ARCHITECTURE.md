@@ -1,6 +1,6 @@
 # Architecture
 
-Status: **0.11 in development**. The Compose shell, timeline model, jog
+Status: **0.12 in development**. The Compose shell, timeline model, jog
 interaction, native EGL/GLES preview, persistence, SAF import, trim, render
 plans, hardware decode, audio mixdown, transitions, PiP/overlay and MP4 export
 are in place and verified on physical phones and tablets. HDR, WebM/GIF and the
@@ -194,12 +194,15 @@ later.
 - **Playing:** Kotlin owns the transport clock for the first cut
   (`PlaybackClock`), pushes playhead updates, and the engine schedules frames.
   Audio becomes the clock when the mixer lands; video follows audio PTS.
-- **Export:** Kotlin owns the MediaCodec H.264 encoder and MediaMuxer;
+- **Export:** Kotlin owns the MediaCodec H.264/HEVC encoder and MediaMuxer;
   `ExportSession` owns a private EGL context and renders `RenderGraph` frames
   into the encoder input surface with EGL presentation timestamps. Audio is
-  mixed/encoded in Kotlin and muxed as AAC. Export is real-time paced to avoid
-  encoder-surface BufferQueue drops; foreground-service lifecycle and faster
-  backpressure pacing are next. Progress is reported as rendered frames /
+  mixed/encoded in Kotlin and muxed as AAC. `ExportController` owns the
+  application-scoped job and progress state, while `ExportService` runs as a
+  `mediaProcessing` (or `dataSync` below API 34) foreground service with an
+  ongoing notification, so export survives backgrounding and activity
+  recreation. Export is real-time paced to avoid encoder-surface BufferQueue
+  drops; backpressure pacing is next. Progress is reported as rendered frames /
   total frames.
 - **Transitions:** the compositor accepts up to two opacity-blended video
   layers. Preview binds two `VideoSource`s; export keeps a second decoder and
@@ -305,7 +308,8 @@ to the debug key and the workflow prints a warning.
 | 0.5 | Crossfade transitions, overlay/PiP (done), wipe/slide shaders |
 | 0.7 | Export canvas presets, dip-to-black, exported aspect presets, wipes (done); PiP/overlays (done), slide, WebM/GIF, HDR |
 | 0.10 | PiP/overlay track and V2 lane, slide transitions, dip-to-white (done); WebM/GIF, HDR, stable signing |
-| 0.11 | Transition-aware audio fades shared by preview and export (done); export foreground service, WebM/GIF, HDR |
+| 0.11 | Transition-aware audio fades shared by preview and export (done) |
+| 0.12 | App-scoped export controller and media-processing foreground service (done); WebM/GIF, HDR, stable signing |
 | 1.0 | Performance, device matrix, HDR/10-bit plan, polish, Play release |
 
 ## Known risks

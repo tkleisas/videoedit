@@ -1,9 +1,10 @@
 package com.tkleisas.videoedit.ui
 
+import android.Manifest
 import android.app.Activity
+import android.content.pm.PackageManager
 import android.net.Uri
-import android.os.Handler
-import android.os.Looper
+import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -25,6 +26,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -38,6 +40,7 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
@@ -48,11 +51,10 @@ import com.tkleisas.videoedit.domain.RenderPlanBuilder
 import com.tkleisas.videoedit.domain.SrtParser
 import com.tkleisas.videoedit.engine.PreviewEngine
 import com.tkleisas.videoedit.media.AndroidMediaImporter
-import com.tkleisas.videoedit.media.MediaFdOpener
+import com.tkleisas.videoedit.media.ExportController
 import com.tkleisas.videoedit.media.ExportOptions
 import com.tkleisas.videoedit.media.MediaRefMapper
 import com.tkleisas.videoedit.media.ProxyGenerator
-import com.tkleisas.videoedit.media.VideoExporter
 import com.tkleisas.videoedit.media.persistReadPermission
 import com.tkleisas.videoedit.settings.EditorSettings
 import kotlinx.coroutines.Dispatchers
@@ -76,7 +78,8 @@ fun EditorScreen(
     val activity = context as? Activity
     val importer = remember(context) { AndroidMediaImporter(context) }
     val scope = rememberCoroutineScope()
-    var exporting by remember { mutableStateOf(false) }
+    val exportState by ExportController.state.collectAsState()
+    val exporting = exportState.running
     var subtitleEditorOpen by remember { mutableStateOf(false) }
     var transformDialogOpen by remember { mutableStateOf(false) }
     var transitionDialogOpen by remember { mutableStateOf(false) }
@@ -117,6 +120,12 @@ fun EditorScreen(
         result.exceptionOrNull()?.let { error ->
             state.report("Save failed: ${error.message}")
         }
+    }
+
+    LaunchedEffect(exportState.message) {
+        val message = exportState.message ?: return@LaunchedEffect
+        state.report(message)
+        if (!exportState.running) ExportController.clearMessage()
     }
 
     suspend fun importVideo(uri: Uri, overlay: Boolean) {
@@ -207,40 +216,22 @@ fun EditorScreen(
         }
     }
 
+    val notificationPermission = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission(),
+    ) { }
+
     val exportPicker = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("video/mp4"),
     ) { destination ->
         if (destination != null && !exporting) {
-            exporting = true
-            val snapshot = state.project
             val options = pendingExportOptions
             pendingExportOptions = null
-            scope.launch {
-                state.report("Exporting video…")
-                val handler = Handler(Looper.getMainLooper())
-                val result = withContext(Dispatchers.IO) {
-                    VideoExporter(context).export(
-                        project = snapshot,
-                        destination = destination,
-                        options = options,
-                    ) { percent ->
-                        handler.post {
-                            state.report("Exporting video… $percent%")
-                        }
-                    }
-                }
-                exporting = false
-                result.fold(
-                    onSuccess = {
-                        state.report(
-                            "Exported ${destination.lastPathSegment ?: "video"} (H.264 + AAC)",
-                        )
-                    },
-                    onFailure = { error ->
-                        state.report("Export failed: ${error.message}")
-                    },
-                )
-            }
+            ExportController.start(
+                context = context,
+                project = state.project,
+                destination = destination,
+                options = options,
+            )
         }
     }
 
@@ -363,7 +354,17 @@ fun EditorScreen(
                         arrayOf("application/x-subrip", "text/plain", "text/*"),
                     )
                 },
-                onExport = { exportDialogOpen = true },
+                onExport = {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                        ContextCompat.checkSelfPermission(
+                            context,
+                            Manifest.permission.POST_NOTIFICATIONS,
+                        ) != PackageManager.PERMISSION_GRANTED
+                    ) {
+                        notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+                    }
+                    exportDialogOpen = true
+                },
                 onOpenSettings = { settingsOpen = true },
                 enabled = !exporting,
             )

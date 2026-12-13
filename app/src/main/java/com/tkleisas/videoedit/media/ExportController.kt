@@ -1,0 +1,90 @@
+package com.tkleisas.videoedit.media
+
+import android.content.Context
+import android.net.Uri
+import com.tkleisas.videoedit.domain.Project
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import java.util.concurrent.atomic.AtomicBoolean
+
+/**
+ * Application-level export owner. Keeping the job and progress outside the
+ * Compose tree lets an export continue while the activity is backgrounded or
+ * recreated; [ExportService] holds the process in the foreground meanwhile.
+ */
+object ExportController {
+
+    data class State(
+        val running: Boolean = false,
+        val percent: Int = 0,
+        val message: String? = null,
+        val ticket: Long = 0L,
+    )
+
+    private val _state = MutableStateFlow(State())
+    val state: StateFlow<State> = _state.asStateFlow()
+
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private val busy = AtomicBoolean(false)
+
+    fun start(
+        context: Context,
+        project: Project,
+        destination: Uri,
+        options: ExportOptions?,
+    ) {
+        if (!busy.compareAndSet(false, true)) return
+        val appContext = context.applicationContext
+        val name = destination.lastPathSegment ?: "video"
+        _state.value = State(running = true, percent = 0, message = "Exporting… 0%")
+        runCatching { ExportService.start(appContext) }
+
+        scope.launch {
+            val result = runCatching {
+                VideoExporter(appContext).export(
+                    project = project,
+                    destination = destination,
+                    options = options,
+                ) { percent ->
+                    _state.update {
+                        if (it.running) {
+                            it.copy(percent = percent, message = "Exporting… $percent%")
+                        } else {
+                            it
+                        }
+                    }
+                    ExportNotifier.update(appContext, percent)
+                }.getOrThrow()
+            }
+            val finished = if (result.isSuccess) {
+                State(
+                    running = false,
+                    percent = 100,
+                    message = "Exported $name",
+                    ticket = System.nanoTime(),
+                )
+            } else {
+                State(
+                    running = false,
+                    message = "Export failed: ${result.exceptionOrNull()?.message}",
+                    ticket = System.nanoTime(),
+                )
+            }
+            _state.value = finished
+            ExportNotifier.cancel(appContext)
+            runCatching { ExportService.stop(appContext) }
+            busy.set(false)
+        }
+    }
+
+    /** Clear a completed status once the UI has shown it. */
+    fun clearMessage() {
+        _state.update { if (it.running) it else it.copy(message = null) }
+    }
+}
