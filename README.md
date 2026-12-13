@@ -7,11 +7,11 @@ A local-first video editor for Android phones and tablets, built with Kotlin,
 Jetpack Compose and a native C++ GL renderer. The jog dial is a primary input:
 scrub, trim and zoom without leaving the timeline.
 
-**Status: 0.3 in development.** The adaptive Compose shell, immutable timeline
+**Status: 0.9 in development.** The adaptive Compose shell, immutable timeline
 model, undo, jog interaction, project persistence, SAF import, trim handles,
-native MediaCodec → SurfaceTexture → GL preview and video-only MP4 export are
-working on a physical tablet. Audio, proxy generation and transitions in export
-are next. No network access, accounts or analytics.
+native MediaCodec → SurfaceTexture → GL preview, audio, transitions, PiP and
+MP4 export are working on physical phones and tablets. HDR, WebM/GIF and the
+1.0 performance pass are next. No network access, accounts or analytics.
 
 ```
 Landscape / tablet
@@ -39,34 +39,37 @@ Landscape / tablet
   clip reordering (MOVE jog mode or header buttons; contiguous starts,
   transitions that no longer touch are dropped).
 - Versioned project JSON, atomic project store and debounced autosave.
-- SAF import menu for video, music/audio and `.srt` subtitles, with persistent
-  URI permissions and real metadata (duration, size, rotation, frame rate,
-  audio presence).
+- SAF import menu for video, overlay/PiP video, music/audio and `.srt`
+  subtitles, with persistent URI permissions and real metadata (duration, size,
+  rotation, frame rate, audio presence).
 - Music clips on A1 with waveform; subtitle cues on S1 with a live preview
   overlay, an in-app subtitle editor (add/edit text, timing, style) and SRT
   burn-in during export. Preview audio uses OS-mixed MediaPlayer layers.
-- Export is H.264 video plus AAC-LC 48 kHz stereo. Audio mixdown includes music
-  and embedded video audio with volume/fades (10-minute mixdown cap for now).
-- Crossfade transitions at a selected cut, blended by a two-layer native GL
-  compositor in preview and export; timeline transition markers and a one-tap
-  **TR** action. Wipe/slide shaders are still mapped to crossfade.
+- Export is H.264/HEVC video plus AAC-LC 48 kHz stereo. Audio mixdown includes
+  music and embedded video audio with volume/fades (10-minute mixdown cap for
+  now).
+- PiP/overlay video on a second video track (V2), imported at the playhead
+  with a lower-right 35% default transform. V2 is composited above V1 in
+  preview and export and can be transformed, trimmed and moved independently.
+- Crossfade, dip-to-black and wipe-left/right transitions with a
+  0.3/0.5/1.0 s duration picker, blended by a two-layer native GL compositor in
+  preview and export; timeline transition markers and a one-tap **TR** action.
+  Slide remains mapped to crossfade.
 - Export presets: 1080p/720p, H.264 or HEVC, 16:9/9:16/1:1/4:5 output
   canvas, AAC audio. Project content is letterboxed into the chosen canvas.
-- Crossfade, dip-to-black and wipe-left/right transitions with a
-  0.3/0.5/1.0 s duration picker; slide remains mapped to crossfade.
 - Background 720p editing proxies for >1280 px sources via Media3 Transformer;
   preview prefers the proxy cache, export always reads originals.
 - Pure `RenderPlanBuilder` resolving clips, source time, fades, transitions
   and subtitles for a frame; the native renderer resolves the active layer and
   seeks its decoder to the mapped source time.
-- Video-only MP4 export (H.264, project canvas/fps) rendered by the native GL
-  engine into a MediaCodec encoder surface and muxed with MediaMuxer.
+- MP4 export at the project canvas/fps rendered by the native GL engine into a
+  MediaCodec encoder surface and muxed with MediaMuxer.
 - Settings dialog (full screen, keep screen on, jog haptics), timeline
   −/+ and pinch zoom, hold-to-boost ×10/×100/×1000 jog rates, and free
   frame-by-frame clip nudges that preserve gaps.
 - Per-clip transform inspector (scale 25–400%, rotation with ±90° snaps,
   normalized X/Y), applied by the native GL renderer in preview and export.
-- 133 JVM tests including seeded property tests, native host time/seek/export/
+- 134 JVM tests including seeded property tests, native host time/seek/export/
   transform tests, CI and tag-driven releases. Device verification:
   [docs/DEVICE_SMOKE_TEST.md](docs/DEVICE_SMOKE_TEST.md).
 

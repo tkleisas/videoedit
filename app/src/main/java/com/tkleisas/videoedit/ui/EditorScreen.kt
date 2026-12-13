@@ -119,41 +119,50 @@ fun EditorScreen(
         }
     }
 
+    suspend fun importVideo(uri: Uri, overlay: Boolean) {
+        persistReadPermission(context, uri)
+        state.report("Reading media metadata…")
+        val imported = importer.read(uri)
+        val media = imported?.let(MediaRefMapper::toMediaRef)
+        if (media == null) {
+            state.report("Could not read that video")
+            return
+        }
+        if (overlay) state.addOverlay(media) else state.addMedia(media)
+
+        if (maxOf(media.width, media.height) > 1280) {
+            state.report("Generating 720p proxy…")
+            ProxyGenerator(context)
+                .generate(
+                    Uri.parse(media.uri),
+                    java.io.File(context.cacheDir, "proxies"),
+                )
+                .onSuccess { proxy ->
+                    state.attachProxy(
+                        media.uri,
+                        Uri.fromFile(proxy).toString(),
+                    )
+                    state.report("720p proxy ready")
+                }
+                .onFailure { error ->
+                    state.report("Proxy failed: ${error.message}")
+                }
+        }
+    }
+
     val picker = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocument(),
     ) { uri ->
         if (uri != null) {
-            persistReadPermission(context, uri)
-            state.report("Reading media metadata…")
-            scope.launch {
-                val imported = importer.read(uri)
-                val media = imported?.let(MediaRefMapper::toMediaRef)
-                if (media == null) {
-                    state.report("Could not read that video")
-                } else {
-                    state.addMedia(media)
-                    if (maxOf(media.width, media.height) > 1280) {
-                        scope.launch {
-                            state.report("Generating 720p proxy…")
-                            ProxyGenerator(context)
-                                .generate(
-                                    Uri.parse(media.uri),
-                                    java.io.File(context.cacheDir, "proxies"),
-                                )
-                                .onSuccess { proxy ->
-                                    state.attachProxy(
-                                        media.uri,
-                                        Uri.fromFile(proxy).toString(),
-                                    )
-                                    state.report("720p proxy ready")
-                                }
-                                .onFailure { error ->
-                                    state.report("Proxy failed: ${error.message}")
-                                }
-                        }
-                    }
-                }
-            }
+            scope.launch { importVideo(uri, overlay = false) }
+        }
+    }
+
+    val overlayPicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument(),
+    ) { uri ->
+        if (uri != null) {
+            scope.launch { importVideo(uri, overlay = true) }
         }
     }
 
@@ -342,6 +351,7 @@ fun EditorScreen(
         Column(Modifier.fillMaxSize()) {
             EditorHeader(
                 onImportVideo = { picker.launch(arrayOf("video/*")) },
+                onImportOverlay = { overlayPicker.launch(arrayOf("video/*")) },
                 onImportAudio = { audioPicker.launch(arrayOf("audio/*")) },
                 onImportSubtitles = {
                     subtitlePicker.launch(

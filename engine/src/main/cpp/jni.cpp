@@ -102,7 +102,8 @@ Java_com_tkleisas_videoedit_engine_NativeBridge_nativeExportAddClip(
     jfloat scale,
     jfloat rotationDegrees,
     jfloat translateX,
-    jfloat translateY
+    jfloat translateY,
+    jboolean overlay
 ) {
     auto* session = reinterpret_cast<ve::ExportSession*>(handle);
     ASurfaceTexture* nativeTexture = surfaceTexture != nullptr
@@ -131,7 +132,8 @@ Java_com_tkleisas_videoedit_engine_NativeBridge_nativeExportAddClip(
         speed,
         nativeTexture,
         aspect,
-        transform)
+        transform,
+        overlay == JNI_TRUE)
         ? JNI_TRUE
         : JNI_FALSE;
 }

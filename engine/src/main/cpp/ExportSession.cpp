@@ -67,7 +67,8 @@ bool ExportSession::addClip(
     double speed,
     ASurfaceTexture* surfaceTexture,
     float aspect,
-    const LayerTransform& transform
+    const LayerTransform& transform,
+    bool overlay
 ) {
     if (fd < 0 || sourceOutUs <= sourceInUs || speed <= 0.0) {
         if (fd >= 0) ::close(fd);
@@ -82,6 +83,7 @@ bool ExportSession::addClip(
         surfaceTexture,
         aspect > 0.01f ? aspect : 16.f / 9.f,
         clampedLayerTransform(transform),
+        overlay,
     });
     return true;
 }
@@ -271,26 +273,47 @@ bool ExportSession::renderFrame(int64_t timeUs, int64_t presentationTimeNs) {
             inTransition_ = false;
         }
 
-        int active = -1;
+        int baseActive = -1;
+        int overlayActive = -1;
         for (int i = 0; i < static_cast<int>(clips_.size()); ++i) {
-            if (clipActiveAt(clips_[static_cast<size_t>(i)].timing, timeUs)) {
-                active = i;
-                break;
+            const ExportClip& clip = clips_[static_cast<size_t>(i)];
+            if (!clipActiveAt(clip.timing, timeUs)) continue;
+            if (clip.overlay) {
+                if (overlayActive < 0) overlayActive = i;
+            } else if (baseActive < 0) {
+                baseActive = i;
             }
         }
-        if (active >= 0) {
-            if (active != activeClipA_ || sourceA_ == nullptr) {
-                if (sourceB_ != nullptr) {
-                    sourceB_.reset();
-                    activeClipB_ = -1;
-                }
+
+        if (baseActive >= 0) {
+            if (baseActive != activeClipA_ || sourceA_ == nullptr) {
                 sourceA_.reset();
                 activeClipA_ = -1;
-                activateClip(active, false);
+                activateClip(baseActive, false);
             }
-            if (renderSource(active, timeUs, 1.f, &layers[layerCount])) {
-                layerCount++;
+        } else if (sourceA_ != nullptr) {
+            sourceA_.reset();
+            activeClipA_ = -1;
+        }
+
+        if (overlayActive >= 0) {
+            if (overlayActive != activeClipB_ || sourceB_ == nullptr) {
+                sourceB_.reset();
+                activeClipB_ = -1;
+                activateClip(overlayActive, true);
             }
+        } else if (sourceB_ != nullptr) {
+            sourceB_.reset();
+            activeClipB_ = -1;
+        }
+
+        if (baseActive >= 0 &&
+            renderSource(baseActive, timeUs, 1.f, &layers[layerCount])) {
+            layerCount++;
+        }
+        if (overlayActive >= 0 &&
+            renderSource(overlayActive, timeUs, 1.f, &layers[layerCount])) {
+            layerCount++;
         }
     }
 

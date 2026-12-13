@@ -103,7 +103,24 @@ fun TimelinePanel(
                         val contentWidth = (sizePx.width - gutterPx - padPx).coerceAtLeast(1f)
                         val dragWindow = windowState.value
                         val inGutter = down.position.x < gutterPx
-                        val track = state.videoTrack
+                        val overlayTrack = state.overlayTrack
+                        val lanes = timelineLanes(
+                            heightPx = sizePx.height.toFloat(),
+                            rulerPx = with(density) { 26.dp.toPx() },
+                            gapPx = with(density) { 4.dp.toPx() },
+                            padPx = padPx,
+                            hasOverlay = overlayTrack != null,
+                        )
+                        val track = when {
+                            down.position.y in lanes.videoTop..lanes.videoBottom ->
+                                state.videoTrack
+
+                            overlayTrack != null &&
+                                down.position.y in lanes.overlayTop..lanes.overlayBottom ->
+                                overlayTrack
+
+                            else -> null
+                        }
                         val hit = if (!inGutter && track != null) {
                             TimelineGeometry.hitTest(
                                 clips = track.clips,
@@ -190,14 +207,16 @@ fun TimelinePanel(
             )
 
             val rowGap = 4.dp.toPx()
-            val trackTop = rulerHeight + 4.dp.toPx()
-            val available = (size.height - trackTop - rowGap * 2 - 4.dp.toPx()).coerceAtLeast(1f)
-            val videoHeight = available * 0.48f
-            val audioHeight = available * 0.30f
-            val subtitleHeight = available * 0.18f
-
-            val audioTop = trackTop + videoHeight + rowGap
-            val subtitleTop = audioTop + audioHeight + rowGap
+            val overlayTrack = state.project.tracks
+                .filter { it.kind == TrackKind.VIDEO }
+                .getOrNull(1)
+            val lanes = timelineLanes(
+                heightPx = size.height,
+                rulerPx = rulerHeight,
+                gapPx = rowGap,
+                padPx = 8.dp.toPx(),
+                hasOverlay = overlayTrack != null,
+            )
 
             fun drawText(
                 text: String,
@@ -239,31 +258,40 @@ fun TimelinePanel(
             val audioTrack = state.project.tracks.firstOrNull { it.kind == TrackKind.AUDIO }
             val subtitleTrack = state.project.tracks.firstOrNull { it.kind == TrackKind.SUBTITLE }
 
-            drawTrack(videoTrack, trackTop, videoHeight, "V1")
-            drawTrack(audioTrack, audioTop, audioHeight, "A1")
-            drawTrack(subtitleTrack, subtitleTop, subtitleHeight, "S1")
+            drawTrack(videoTrack, lanes.videoTop, lanes.videoHeight, "V1")
+            if (overlayTrack != null) {
+                drawTrack(overlayTrack, lanes.overlayTop, lanes.overlayHeight, "V2")
+            }
+            drawTrack(audioTrack, lanes.audioTop, lanes.audioHeight, "A1")
+            drawTrack(subtitleTrack, lanes.subtitleTop, lanes.subtitleHeight, "S1")
 
             // Clip lanes.
-            videoTrack?.clips?.forEachIndexed { index, clip ->
-                drawVideoClip(
-                    clip = clip,
-                    index = index,
-                    selected = clip.id == state.selectedClipId,
-                    top = trackTop,
-                    height = videoHeight,
-                    window = window,
-                    contentLeft = contentLeft,
-                    contentWidth = contentWidth,
-                    colors = colors,
-                    drawText = ::drawText,
-                )
+            listOf(
+                videoTrack to (lanes.videoTop to lanes.videoHeight),
+                overlayTrack to (lanes.overlayTop to lanes.overlayHeight),
+            ).forEach { (track, lane) ->
+                if (track == null || lane.second <= 0f) return@forEach
+                track.clips.forEachIndexed { index, clip ->
+                    drawVideoClip(
+                        clip = clip,
+                        index = index,
+                        selected = clip.id == state.selectedClipId,
+                        top = lane.first,
+                        height = lane.second,
+                        window = window,
+                        contentLeft = contentLeft,
+                        contentWidth = contentWidth,
+                        colors = colors,
+                        drawText = ::drawText,
+                    )
+                }
             }
 
             audioTrack?.clips?.forEach { clip ->
                 drawAudioClip(
                     clip = clip,
-                    top = audioTop,
-                    height = audioHeight,
+                    top = lanes.audioTop,
+                    height = lanes.audioHeight,
                     window = window,
                     contentLeft = contentLeft,
                     contentWidth = contentWidth,
@@ -279,7 +307,7 @@ fun TimelinePanel(
                 val cutUs = to.start.value
                 if (cutUs < window.startUs || cutUs > window.endUs) return@forEach
                 val markerX = contentLeft + window.fractionFor(cutUs) * contentWidth
-                val markerY = trackTop + 5.dp.toPx()
+                val markerY = lanes.videoTop + 5.dp.toPx()
                 val half = 4.dp.toPx()
                 val diamond = Path().apply {
                     moveTo(markerX, markerY - half)
@@ -299,16 +327,21 @@ fun TimelinePanel(
                     val width = (x2 - x1).coerceAtLeast(2.dp.toPx())
                     drawRoundRect(
                         color = colors.secondary.copy(alpha = 0.35f),
-                        topLeft = Offset(x1, subtitleTop + 3.dp.toPx()),
-                        size = Size(width, subtitleHeight - 6.dp.toPx()),
+                        topLeft = Offset(x1, lanes.subtitleTop + 3.dp.toPx()),
+                        size = Size(width, lanes.subtitleHeight - 6.dp.toPx()),
                         cornerRadius = CornerRadius(3.dp.toPx()),
                     )
                     if (width > 24.dp.toPx()) {
-                        clipRect(x1 + 4.dp.toPx(), subtitleTop, x2 - 2.dp.toPx(), subtitleTop + subtitleHeight) {
+                        clipRect(
+                            x1 + 4.dp.toPx(),
+                            lanes.subtitleTop,
+                            x2 - 2.dp.toPx(),
+                            lanes.subtitleTop + lanes.subtitleHeight,
+                        ) {
                             drawText(
                                 text = cue.text,
                                 x = x1 + 5.dp.toPx(),
-                                y = subtitleTop + subtitleHeight / 2f + 3.dp.toPx(),
+                                y = lanes.subtitleTop + lanes.subtitleHeight / 2f + 3.dp.toPx(),
                                 color = colors.onSurface,
                                 textSizePx = 9.sp.toPx(),
                             )
@@ -369,6 +402,60 @@ fun TimelinePanel(
             drawPath(handle, colors.primary)
         }
     }
+}
+
+private data class TimelineLanes(
+    val videoTop: Float,
+    val videoHeight: Float,
+    val overlayTop: Float,
+    val overlayHeight: Float,
+    val audioTop: Float,
+    val audioHeight: Float,
+    val subtitleTop: Float,
+    val subtitleHeight: Float,
+) {
+    val videoBottom: Float get() = videoTop + videoHeight
+    val overlayBottom: Float get() = overlayTop + overlayHeight
+}
+
+/** Lane geometry shared by the canvas and pointer hit testing. */
+private fun timelineLanes(
+    heightPx: Float,
+    rulerPx: Float,
+    gapPx: Float,
+    padPx: Float,
+    hasOverlay: Boolean,
+): TimelineLanes {
+    val trackTop = rulerPx + gapPx
+    val available = (heightPx - trackTop - gapPx * 3 - padPx).coerceAtLeast(1f)
+    val videoHeight: Float
+    val overlayHeight: Float
+    val audioHeight: Float
+    val subtitleHeight: Float
+    if (hasOverlay) {
+        videoHeight = available * 0.30f
+        overlayHeight = available * 0.22f
+        audioHeight = available * 0.28f
+        subtitleHeight = available * 0.16f
+    } else {
+        videoHeight = available * 0.48f
+        overlayHeight = 0f
+        audioHeight = available * 0.30f
+        subtitleHeight = available * 0.18f
+    }
+    val overlayTop = trackTop + videoHeight + gapPx
+    val audioTop = if (hasOverlay) overlayTop + overlayHeight + gapPx else overlayTop
+    val subtitleTop = audioTop + audioHeight + gapPx
+    return TimelineLanes(
+        videoTop = trackTop,
+        videoHeight = videoHeight,
+        overlayTop = overlayTop,
+        overlayHeight = overlayHeight,
+        audioTop = audioTop,
+        audioHeight = audioHeight,
+        subtitleTop = subtitleTop,
+        subtitleHeight = subtitleHeight,
+    )
 }
 
 @Composable

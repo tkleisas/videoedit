@@ -43,7 +43,7 @@ fun TransformDialog(
     state: EditorState,
     onDismiss: () -> Unit,
 ) {
-    val clip = state.videoTrack?.clips?.firstOrNull { it.id == state.selectedClipId }
+    val clip = state.selectedClip
     if (clip == null) {
         Dialog(onDismissRequest = onDismiss) {
             Surface(

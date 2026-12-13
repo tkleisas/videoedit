@@ -39,6 +39,8 @@ device, OS, clip and observed result in the PR.
 | Dip transition | replaced the cut transition with DIP BLACK; preview is black at 18.0 s |
 | Wipe transition | WIPE LEFT at 18.0 s shows a hard vertical boundary: incoming on the left, outgoing on the right |
 | Mobile canvas | 9:16 720p export produced 720×1280 H.264/AAC, 32.04 s |
+| PiP preview | RMX3760: imported a second clip to V2; preview shows it at 35% over the decoded V1 clip |
+| PiP export | 720p MP4 at 13 s shows the V1 colour bars with the V2 test pattern composited on top, lower-right |
 
 ## Procedure
 
@@ -72,8 +74,8 @@ device, OS, clip and observed result in the PR.
      -show_entries stream=codec_name,width,height,avg_frame_rate,nb_read_frames \
      -of default=noprint_wrappers=1 /tmp/out.mp4
    ```
-   Expected: H.264, project width/height, project fps, duration rounded to the
-   frame grid. Audio is absent in the current milestone.
+   Expected: the selected video codec, project width/height, project fps,
+   duration rounded to the frame grid, and a 48 kHz stereo AAC track.
 8. Tap **CC** in the timeline header, add a cue, edit the text, and save; the
    preview overlay must update. Export again and extract a frame inside the
    cue to verify burn-in.
@@ -85,5 +87,5 @@ device, OS, clip and observed result in the PR.
 - Export/preview are silent; audio playback and AAC muxing are next.
 - Export is real-time paced to avoid encoder-surface frame drops.
 - HDR/10-bit and VFR sources are not normalized yet.
-- Only the topmost video layer is previewed/exported during a transition.
+- V2 overlay is hidden while a V1 transition owns both decoders.
 - Reordering ignores/drops transitions attached to the moved clip.

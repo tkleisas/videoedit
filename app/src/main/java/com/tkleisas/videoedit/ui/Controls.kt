@@ -42,6 +42,7 @@ import com.tkleisas.videoedit.BuildConfig
 @Composable
 fun EditorHeader(
     onImportVideo: () -> Unit,
+    onImportOverlay: () -> Unit,
     onImportAudio: () -> Unit,
     onImportSubtitles: () -> Unit,
     onExport: () -> Unit,
@@ -91,6 +92,13 @@ fun EditorHeader(
                     onClick = {
                         importMenuOpen = false
                         onImportVideo()
+                    },
+                )
+                DropdownMenuItem(
+                    text = { Text("Overlay / PiP clip") },
+                    onClick = {
+                        importMenuOpen = false
+                        onImportOverlay()
                     },
                 )
                 DropdownMenuItem(

@@ -99,6 +99,17 @@ class EditorState(
     val videoTrack: Track?
         get() = project.firstTrack(TrackKind.VIDEO)
 
+    /** Second video track, composited above the base track as PiP/overlay. */
+    val overlayTrack: Track?
+        get() = project.tracks.filter { it.kind == TrackKind.VIDEO }.getOrNull(1)
+
+    val selectedClip: Clip?
+        get() {
+            val trackId = selectedTrackId ?: return null
+            val clipId = selectedClipId ?: return null
+            return project.track(trackId)?.clips?.firstOrNull { it.id == clipId }
+        }
+
     val subtitleTrack: Track?
         get() = project.firstTrack(TrackKind.SUBTITLE)
 
@@ -262,6 +273,10 @@ class EditorState(
             return
         }
         val track = project.track(trackId) ?: return
+        if (track.id != videoTrack?.id) {
+            status = "Transitions apply to the main video track"
+            return
+        }
         val ordered = track.clips.sortedBy { it.start.value }
         val index = ordered.indexOfFirst { it.id == clipId }
         if (index < 0 || index + 1 >= ordered.size) {
@@ -454,6 +469,70 @@ class EditorState(
         } else {
             status = "Could not add ${media.displayName}"
         }
+    }
+
+    /**
+     * Add a clip on the overlay (PiP) track at the playhead. The default
+     * transform places it in the lower-right quadrant; the transform inspector
+     * can move or resize it. Creates V2 lazily for older projects.
+     */
+    fun addOverlay(media: MediaRef) {
+        if (media.duration <= Micros.ZERO) {
+            status = "Media has no duration"
+            return
+        }
+        val base = videoTrack
+        if (base == null) {
+            status = "No video track"
+            return
+        }
+        val clipId = UUID.randomUUID().toString()
+        val newTrackId = UUID.randomUUID().toString()
+        val start = Micros(playheadUs.coerceIn(0L, durationUs))
+        val clip = Clip(
+            id = clipId,
+            media = media,
+            sourceIn = Micros.ZERO,
+            sourceOut = media.duration,
+            start = start,
+            volume = 0.8f,
+            transform = Transform(
+                scale = 0.35f,
+                translateX = 0.3f,
+                translateY = 0.3f,
+            ),
+        )
+        edit { current ->
+            val existing = current.tracks
+                .filter { it.kind == TrackKind.VIDEO }
+                .getOrNull(1)
+            val tracks = if (existing == null) {
+                val insertAt = current.tracks.indexOfFirst { it.id == base.id } + 1
+                current.tracks.toMutableList().apply {
+                    add(
+                        insertAt.coerceIn(0, size),
+                        Track(newTrackId, TrackKind.VIDEO, "V2"),
+                    )
+                }
+            } else {
+                current.tracks
+            }
+            current.copy(
+                tracks = tracks.map { track ->
+                    if (track.id == (existing?.id ?: newTrackId)) {
+                        track.copy(
+                            clips = (track.clips + clip).sortedBy { it.start.value },
+                        )
+                    } else {
+                        track
+                    }
+                },
+            )
+        }
+        selectedTrackId = overlayTrack?.id ?: newTrackId
+        selectedClipId = clipId
+        val seconds = String.format(Locale.US, "%.1f", media.duration.value / 1_000_000.0)
+        status = "Added PiP ${media.displayName} (${seconds}s)"
     }
 
     /**

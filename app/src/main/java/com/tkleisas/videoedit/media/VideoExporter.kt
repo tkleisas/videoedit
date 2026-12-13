@@ -47,6 +47,7 @@ class VideoExporter(private val context: Context) {
         val fdOffset: Long,
         val fdLength: Long,
         val surfaceTexture: SurfaceTexture,
+        val overlay: Boolean,
         var ownershipTransferred: Boolean = false,
     )
 
@@ -72,9 +73,12 @@ class VideoExporter(private val context: Context) {
         options: ExportOptions?,
         onProgress: (Int) -> Unit,
     ) {
-        val videoTrack = project.tracks.firstOrNull {
+        val videoTracks = project.tracks.filter {
             it.kind == TrackKind.VIDEO && !it.hidden && it.clips.isNotEmpty()
-        } ?: error("No video clips to export")
+        }
+        val videoTrack = videoTracks.firstOrNull()
+            ?: error("No video clips to export")
+        val overlayTrack = videoTracks.getOrNull(1)
 
         val width = (options?.width ?: project.canvas.width) and 1.inv()
         val height = (options?.height ?: project.canvas.height) and 1.inv()
@@ -87,9 +91,15 @@ class VideoExporter(private val context: Context) {
         val frameCount = ExportPlan.frameCount(durationUs, fps)
         require(frameCount > 0) { "Timeline is empty" }
 
-        val exportClips = videoTrack.clips.filter { clip ->
-            clip.media.uri.startsWith("content://") || clip.media.uri.startsWith("file://")
+        val exportClips = buildList {
+            videoTrack.clips.forEach { add(it to false) }
+            overlayTrack?.clips?.forEach { add(it to true) }
         }
+            .filter { (clip, _) ->
+                clip.media.uri.startsWith("content://") ||
+                    clip.media.uri.startsWith("file://")
+            }
+            .sortedBy { (clip, _) -> clip.start.value }
         require(exportClips.isNotEmpty()) { "No decodable clips to export" }
 
         val prepared = mutableListOf<PreparedClip>()
@@ -128,7 +138,7 @@ class VideoExporter(private val context: Context) {
             }
 
             val opener = MediaFdOpener(context)
-            for (clip in exportClips.sortedBy { it.start.value }) {
+            for ((clip, isOverlay) in exportClips) {
                 val opened = opener.open(Uri.parse(clip.media.uri))
                     ?: error("Could not open ${clip.media.displayName}")
                 val surfaceTexture = SurfaceTexture(false)
@@ -138,6 +148,7 @@ class VideoExporter(private val context: Context) {
                     fdOffset = opened.offset,
                     fdLength = opened.length,
                     surfaceTexture = surfaceTexture,
+                    overlay = isOverlay,
                 )
             }
 
@@ -194,6 +205,7 @@ class VideoExporter(private val context: Context) {
                     rotationDegrees = preparedClip.clip.transform.rotationDegrees,
                     translateX = preparedClip.clip.transform.translateX,
                     translateY = preparedClip.clip.transform.translateY,
+                    overlay = preparedClip.overlay,
                 )
                 // The native side owns the fd whether addClip succeeded or failed.
                 preparedClip.ownershipTransferred = true
@@ -201,8 +213,9 @@ class VideoExporter(private val context: Context) {
             }
 
             val clipIndexById = prepared
-                .sortedBy { it.clip.start.value }
-                .mapIndexed { index, preparedClip -> preparedClip.clip.id to index }
+                .mapIndexedNotNull { index, preparedClip ->
+                    if (preparedClip.overlay) null else preparedClip.clip.id to index
+                }
                 .toMap()
             for (transition in project.transitions) {
                 val fromIndex = clipIndexById[transition.fromClipId] ?: continue

@@ -104,7 +104,20 @@ Add a **Transform** inspector for the selected clip:
 - Multi-layer/transition compositing applies each layer's transform
   independently once two-source rendering lands.
 
-## 5b. Transitions (crossfade implemented)
+## 5b. Overlay / PiP (implemented)
+
+- **IMPORT → Overlay / PiP clip** creates V2 on demand and places the clip at
+  the playhead, above V1.
+- The default transform is 35% scale in the lower-right quadrant; the normal
+  transform inspector changes scale, rotation and position.
+- V2 clips use the same trim, split, nudge and delete operations as V1. The
+  timeline shows a V2 lane below V1.
+- Preview and export composite V1 then V2. During a V1 transition the two
+  decoders are reserved for the blend, so V2 is hidden for that duration.
+- Transitions stay on the main video track; the TR action reports this when an
+  overlay clip is selected.
+
+## 5c. Transitions (crossfade, dip, wipe implemented)
 
 - Select a clip that touches its next clip and tap **TR** to add a 0.5 s
   crossfade centred on the cut.

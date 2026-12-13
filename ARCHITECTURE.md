@@ -1,11 +1,11 @@
 # Architecture
 
-Status: **0.3 in development**. The Compose shell, timeline model, jog
-interaction, native EGL/GLES preview, project persistence, SAF import, trim
-gestures, render-plan builder, hardware video decode and video-only MP4 export
-are in place and verified on a physical tablet. Audio mixing, clip reordering,
-proxy generation and transition compositing are the next milestones; this
-document is the contract those milestones implement against.
+Status: **0.9 in development**. The Compose shell, timeline model, jog
+interaction, native EGL/GLES preview, persistence, SAF import, trim, render
+plans, hardware decode, audio mixdown, transitions, PiP/overlay and MP4 export
+are in place and verified on physical phones and tablets. HDR, WebM/GIF and the
+1.0 performance pass are next; this document is the contract those milestones
+implement against.
 
 ## Product decisions
 
@@ -15,7 +15,7 @@ document is the contract those milestones implement against.
 | UI | Jetpack Compose, adaptive landscape/portrait and tablet layouts |
 | Preview | Native C++ GL compositor (`SurfaceView` → EGL → GLES 3.0), not a player trick |
 | Export | Same render graph as preview, encoded through MediaCodec and muxed to MP4 |
-| First scope | One video track + one audio track, cuts, trim, split, transitions, burn-in subtitles |
+| First scope | Base V1 + optional PiP V2, one audio track, cuts, trim, split, transitions, burn-in subtitles |
 | Time | Integer microseconds + rational frame rate; no float seconds for edits |
 | Media access | Photo Picker + MediaStore browsing + persistable SAF URIs |
 | Native toolchain | C++20, NDK 27.2, CMake; 16 KB page-size compatible |
@@ -89,8 +89,13 @@ frontend or a second consumer appears.
 
 - `Project` is a versioned serializable value. Media is referenced by URI and
   metadata, never copied into the project file.
-- `Track` is `VIDEO`, `AUDIO` or `SUBTITLE` for the first cut. Tracks are
-  ordered; compositing order is bottom-to-top.
+- `Track` is `VIDEO`, `AUDIO` or `SUBTITLE`. A project normally has V1 and an
+  optional V2 overlay/PiP track plus A1 and S1. Tracks are ordered; compositing
+  order is bottom-to-top, so V2 draws above V1.
+- Overlay clips are imported at the playhead onto V2 with volume 0.8 and a
+  default transform (scale 35%, lower-right). They use the same clip,
+  transform, trim and nudge operations as V1. Export tags V2 clips as overlay
+  layers and keeps the base track on the transition path.
 - `Clip` stores `sourceIn`, `sourceOut`, timeline `start`, speed, volume,
   fades and a transform. `duration` and `end` are derived.
 - `Transition` references two adjacent clips and consumes handles. Render-plan
@@ -198,7 +203,9 @@ later.
   promotes the incoming source at the cut so its SurfaceTexture is not
   reattached. Crossfade, dip-to-black and wipe-left/right are wired; dip-to-white
   renders as black and slide remains a crossfade until its transform pass
-  lands. Transition kind and duration are selected in the TR dialog.
+  lands. Transition kind and duration are selected in the TR dialog. Outside a
+  transition the same two decoders render V1 + V2 overlay; an active transition
+  temporarily owns both layers, so V2 is hidden for its duration.
 
 ## Media access and gotchas
 
@@ -290,8 +297,9 @@ to the debug key and the workflow prints a warning.
 | 0.2 | Import + metadata, persistence, trim gestures, render plan, native decode/scrub (verified on device) |
 | 0.3 | Clip reorder, audio/SRT import, subtitle editor+burn-in, video-only export, settings, zoom, frame nudge, rate modifiers, transforms (done); audio playback/mix, proxies, transitions next |
 | 0.4 | Audio track, waveform, preview layers, mixdown + AAC mux (done; A/V drift correction next) |
-| 0.5 | Crossfade transitions (done), overlay/PiP, wipe/slide shaders |
-| 0.7 | Export canvas presets, dip-to-black, exported aspect presets (done); PiP/overlays, wipe/slide shaders, WebM/GIF, HDR |
+| 0.5 | Crossfade transitions, overlay/PiP (done), wipe/slide shaders |
+| 0.7 | Export canvas presets, dip-to-black, exported aspect presets, wipes (done); PiP/overlays (done), slide, WebM/GIF, HDR |
+| 0.9 | PiP/overlay track in preview and export, V2 timeline lane (done); slide/dip-white, WebM/GIF, HDR, stable signing |
 | 1.0 | Performance, device matrix, HDR/10-bit plan, polish, Play release |
 
 ## Known risks

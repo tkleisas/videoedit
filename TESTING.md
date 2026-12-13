@@ -55,7 +55,8 @@ Rules:
 - `TransformMathTest`/`layer_transform_test`: domain clamps, rotation snaps,
   aspect-correct native NDC matrix.
 - `AudioFadeTest`: volume/fade envelope shared by the audio mixdown.
-- `RenderPlanTest`: two-layer transition plan/progress and audio-layer inclusion.
+- `RenderPlanTest`: two-layer transition plan/progress, V2 overlay ordering,
+  transform propagation, audio-layer inclusion and duration extension.
 - Device transition verification: two decoders active in preview; exported
   frame at the cut is a 50/50 blend of both source patterns; wipe shows a hard
   vertical boundary; dip is black at the midpoint.

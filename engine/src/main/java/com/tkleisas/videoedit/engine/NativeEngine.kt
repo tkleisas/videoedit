@@ -107,6 +107,7 @@ internal object NativeBridge {
         rotationDegrees: Float,
         translateX: Float,
         translateY: Float,
+        overlay: Boolean,
     ): Boolean
 
     @JvmStatic external fun nativeExportAddTransition(
@@ -169,6 +170,7 @@ class ExportEngine : AutoCloseable {
         rotationDegrees: Float,
         translateX: Float,
         translateY: Float,
+        overlay: Boolean = false,
     ): Boolean {
         if (handle == 0L) return false
         return NativeBridge.nativeExportAddClip(
@@ -186,6 +188,7 @@ class ExportEngine : AutoCloseable {
             rotationDegrees,
             translateX,
             translateY,
+            overlay,
         )
     }
 

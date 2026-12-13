@@ -191,6 +191,38 @@ class RenderPlanTest {
     }
 
     @Test
+    fun overlay_track_adds_a_second_transformable_layer() {
+        val base = Project.empty("overlay")
+        val video = base.firstTrack(TrackKind.VIDEO)!!
+        val pip = clip("pip", 1.0, 0.0, 3.0).copy(
+            transform = Transform(
+                scale = 0.35f,
+                translateX = 0.3f,
+                translateY = 0.3f,
+            ),
+        )
+        val overlay = Track(
+            id = "v2",
+            kind = TrackKind.VIDEO,
+            name = "V2",
+            clips = listOf(pip),
+        )
+        val project = base.copy(
+            tracks = base.tracks.toMutableList().apply {
+                add(indexOf(video) + 1, overlay)
+            },
+        ).withTrack(video.copy(clips = listOf(clip("base", 0.0, 0.0, 4.0))))
+
+        val plan = RenderPlanBuilder.at(project, Micros.ofSeconds(2.0).value)
+        assertEquals(listOf("base", "pip"), plan.videoLayers.map { it.clipId })
+        assertEquals(0.35f, plan.videoLayers[1].transform.scale, 0.0001f)
+        assertEquals(0.3f, plan.videoLayers[1].transform.translateX, 0.0001f)
+        assertEquals(Micros.ofSeconds(1.0).value, plan.videoLayers[1].sourceUs)
+        assertEquals(2, plan.audioLayers.size)
+        assertEquals(Micros.ofSeconds(4.0), project.duration())
+    }
+
+    @Test
     fun at_frame_uses_rational_fps() {
         val project = project()
         val plan = RenderPlanBuilder.atFrame(project, 45)

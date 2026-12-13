@@ -46,7 +46,8 @@ public:
         double speed,
         ASurfaceTexture* surfaceTexture,
         float aspect,
-        const LayerTransform& transform);
+        const LayerTransform& transform,
+        bool overlay);
 
     bool addTransition(
         int fromIndex,
@@ -69,6 +70,7 @@ private:
         ASurfaceTexture* surfaceTexture = nullptr;
         float aspect = 16.f / 9.f;
         LayerTransform transform;
+        bool overlay = false;
     };
 
     struct ExportTransition {
