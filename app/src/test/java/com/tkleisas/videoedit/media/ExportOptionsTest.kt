@@ -3,6 +3,8 @@ package com.tkleisas.videoedit.media
 import com.tkleisas.videoedit.domain.CanvasSpec
 import com.tkleisas.videoedit.domain.Project
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ExportOptionsTest {
@@ -65,6 +67,30 @@ class ExportOptionsTest {
         )
         assertEquals(1080, options.width)
         assertEquals(1350, options.height)
+    }
+
+    @Test
+    fun webm_uses_vp8_without_audio() {
+        val options = ExportOptions.forProject(
+            project(CanvasSpec.Landscape1080p),
+            shortSide = 720,
+            codec = ExportCodec.HEVC,
+            format = ExportFormat.WEBM,
+        )
+        assertEquals("video/x-vp9", options.videoMime)
+        assertEquals("webm", options.format.extension)
+        assertFalse(options.hasAudio)
+    }
+
+    @Test
+    fun mp4_keeps_the_selected_codec_and_audio() {
+        val options = ExportOptions.forProject(
+            project(CanvasSpec.Landscape1080p),
+            shortSide = 720,
+            codec = ExportCodec.HEVC,
+        )
+        assertEquals("video/hevc", options.videoMime)
+        assertTrue(options.hasAudio)
     }
 
     @Test

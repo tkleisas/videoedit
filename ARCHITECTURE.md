@@ -1,6 +1,6 @@
 # Architecture
 
-Status: **0.13 in development**. The Compose shell, timeline model, jog
+Status: **0.14 in development**. The Compose shell, timeline model, jog
 interaction, native EGL/GLES preview, persistence, SAF import, trim, render
 plans, hardware decode, audio mixdown, transitions, PiP/overlay and MP4 export
 are in place and verified on physical phones and tablets. HDR, WebM/GIF and the
@@ -14,7 +14,7 @@ implement against.
 | Platform | Android phones and tablets, minSdk 29, targetSdk 36, arm64-v8a first |
 | UI | Jetpack Compose, adaptive landscape/portrait and tablet layouts |
 | Preview | Native C++ GL compositor (`SurfaceView` → EGL → GLES 3.0), not a player trick |
-| Export | Same render graph as preview, encoded through MediaCodec and muxed to MP4 |
+| Export | Same render graph as preview, encoded through MediaCodec; MP4/H.264/HEVC/AAC or WebM/VP9 (silent, encoder-dependent) |
 | First scope | Base V1 + optional PiP V2, one audio track, cuts, trim, split, transitions, burn-in subtitles |
 | Time | Integer microseconds + rational frame rate; no float seconds for edits |
 | Media access | Photo Picker + MediaStore browsing + persistable SAF URIs |
@@ -204,6 +204,11 @@ later.
   recreation. Export is real-time paced to avoid encoder-surface BufferQueue
   drops; backpressure pacing is next. Progress is reported as rendered frames /
   total frames.
+- **Containers:** MP4 carries H.264/HEVC video plus AAC-LC audio. WebM uses
+  `MediaMuxer`'s WebM output and VP9 video; it is silent in this build because
+  Opus encoding is not wired yet. `ExportCapabilities` probes
+  `MediaCodec.createEncoderByType("video/x-vp9")` and the export dialog disables
+  WebM when the device has no encoder (the RMX3760 test phone does not).
 - **Transitions:** the compositor accepts up to two opacity-blended video
   layers. Preview binds two `VideoSource`s; export keeps a second decoder and
   promotes the incoming source at the cut so its SurfaceTexture is not
@@ -315,7 +320,8 @@ prints a warning.
 | 0.10 | PiP/overlay track and V2 lane, slide transitions, dip-to-white (done); WebM/GIF, HDR, stable signing |
 | 0.11 | Transition-aware audio fades shared by preview and export (done) |
 | 0.12 | App-scoped export controller and media-processing foreground service (done) |
-| 0.13 | Stable release signing via GitHub secrets (done); WebM/GIF, HDR, 1.0 polish |
+| 0.13 | Stable release signing via GitHub secrets (done) |
+| 0.14 | WebM/VP9 container where an encoder exists, capability-gated (done); GIF, HDR, 1.0 polish |
 | 1.0 | Performance, device matrix, HDR/10-bit plan, polish, Play release |
 
 ## Known risks

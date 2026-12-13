@@ -63,6 +63,7 @@ class VideoExporter(private val context: Context) {
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (error: Exception) {
+            Log.e(TAG, "export failed", error)
             Result.failure(error)
         }
     }
@@ -80,9 +81,13 @@ class VideoExporter(private val context: Context) {
             ?: error("No video clips to export")
         val overlayTrack = videoTracks.getOrNull(1)
 
+        val exportFormat = options?.format ?: ExportFormat.MP4
+        if (exportFormat == ExportFormat.WEBM && !ExportCapabilities.supportsVp9) {
+            error("WebM VP9 encoding is not available on this device")
+        }
         val width = (options?.width ?: project.canvas.width) and 1.inv()
         val height = (options?.height ?: project.canvas.height) and 1.inv()
-        val videoMime = options?.codec?.mimeType ?: MediaFormat.MIMETYPE_VIDEO_AVC
+        val videoMime = options?.videoMime ?: MediaFormat.MIMETYPE_VIDEO_AVC
         require(width > 0 && height > 0) { "Invalid canvas size" }
 
         val fps = project.fps
@@ -103,7 +108,10 @@ class VideoExporter(private val context: Context) {
         require(exportClips.isNotEmpty()) { "No decodable clips to export" }
 
         val prepared = mutableListOf<PreparedClip>()
-        val temp = File(context.cacheDir, "export-${UUID.randomUUID()}.mp4")
+        val temp = File(
+            context.cacheDir,
+            "export-${UUID.randomUUID()}.${exportFormat.extension}",
+        )
         val audioWav = File(context.cacheDir, "mix-${UUID.randomUUID()}.wav")
         var codec: MediaCodec? = null
         var inputSurface: Surface? = null
@@ -128,7 +136,7 @@ class VideoExporter(private val context: Context) {
                     TrackKind.SUBTITLE -> false
                 }
             }
-            if (audioSources) {
+            if (audioSources && exportFormat.hasAudio) {
                 encodedAudio = runCatching {
                     AudioMixdown(context).render(project, audioWav).getOrThrow()
                     AacEncoder().encode(audioWav)
@@ -173,10 +181,12 @@ class VideoExporter(private val context: Context) {
             inputSurface = encoderInputSurface
             encoder.start()
 
-            val activeMuxer = MediaMuxer(
-                temp.absolutePath,
-                MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4,
-            )
+            val muxerFormat = if (exportFormat == ExportFormat.WEBM) {
+                MediaMuxer.OutputFormat.MUXER_OUTPUT_WEBM
+            } else {
+                MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4
+            }
+            val activeMuxer = MediaMuxer(temp.absolutePath, muxerFormat)
             muxer = activeMuxer
             val engine = ExportEngine()
             renderer = engine

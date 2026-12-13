@@ -24,7 +24,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.tkleisas.videoedit.domain.Project
 import com.tkleisas.videoedit.media.ExportAspect
+import com.tkleisas.videoedit.media.ExportCapabilities
 import com.tkleisas.videoedit.media.ExportCodec
+import com.tkleisas.videoedit.media.ExportFormat
 import com.tkleisas.videoedit.media.ExportOptions
 
 @Composable
@@ -36,7 +38,9 @@ fun ExportDialog(
     var shortSide by remember { mutableStateOf(1080) }
     var codec by remember { mutableStateOf(ExportCodec.H264) }
     var aspect by remember { mutableStateOf(ExportAspect.PROJECT) }
-    val options = ExportOptions.forProject(project, shortSide, codec, aspect)
+    var format by remember { mutableStateOf(ExportFormat.MP4) }
+    val webmSupported = remember { ExportCapabilities.supportsVp9 }
+    val options = ExportOptions.forProject(project, shortSide, codec, aspect, format)
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -51,6 +55,32 @@ fun ExportDialog(
         },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
+                Text(
+                    text = "FORMAT",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontSize = 9.sp,
+                    letterSpacing = 1.2.sp,
+                    fontFamily = FontFamily.Monospace,
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    ExportFormat.entries.forEach { candidate ->
+                        FilterChip(
+                            selected = format == candidate,
+                            enabled = candidate != ExportFormat.WEBM || webmSupported,
+                            onClick = { format = candidate },
+                            label = { Text(candidate.label, fontSize = 8.sp) },
+                        )
+                    }
+                }
+                if (!webmSupported) {
+                    Text(
+                        text = "WebM needs a VP9 encoder; unavailable here",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        fontSize = 8.sp,
+                        fontFamily = FontFamily.Monospace,
+                    )
+                }
+                Spacer(Modifier.height(6.dp))
                 Text(
                     text = "RESOLUTION",
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -95,18 +125,31 @@ fun ExportDialog(
                     letterSpacing = 1.2.sp,
                     fontFamily = FontFamily.Monospace,
                 )
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    ExportCodec.entries.forEach { candidate ->
-                        FilterChip(
-                            selected = codec == candidate,
-                            onClick = { codec = candidate },
-                            label = { Text(candidate.label, fontSize = 8.sp) },
-                        )
+                if (format == ExportFormat.WEBM) {
+                    Text(
+                        text = "VP9  ·  WebM export is silent",
+                        color = MaterialTheme.colorScheme.onSurface,
+                        fontSize = 9.sp,
+                        fontFamily = FontFamily.Monospace,
+                    )
+                } else {
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        ExportCodec.entries.forEach { candidate ->
+                            FilterChip(
+                                selected = codec == candidate,
+                                onClick = { codec = candidate },
+                                label = { Text(candidate.label, fontSize = 8.sp) },
+                            )
+                        }
                     }
                 }
                 Spacer(Modifier.height(10.dp))
                 Text(
-                    text = "OUTPUT  ${options.width} × ${options.height}  ·  48 kHz AAC",
+                    text = if (options.hasAudio) {
+                        "OUTPUT  ${options.width} × ${options.height}  ·  48 kHz AAC"
+                    } else {
+                        "OUTPUT  ${options.width} × ${options.height}  ·  VP9"
+                    },
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     fontSize = 9.sp,
                     fontFamily = FontFamily.Monospace,
@@ -115,7 +158,7 @@ fun ExportDialog(
         },
         confirmButton = {
             Button(onClick = { onExport(options) }) {
-                Text("EXPORT MP4", fontSize = 10.sp)
+                Text("EXPORT ${format.label}", fontSize = 10.sp)
             }
         },
         dismissButton = {

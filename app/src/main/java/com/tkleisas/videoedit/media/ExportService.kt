@@ -6,6 +6,7 @@ import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
+import android.util.Log
 import androidx.core.content.ContextCompat
 
 /**
@@ -26,6 +27,7 @@ class ExportService : Service() {
             ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC
         }
         startForeground(ExportNotifier.NOTIFICATION_ID, notification, type)
+        Log.i("VideoEditExport", "foreground service ready percent=$percent")
         return START_NOT_STICKY
     }
 

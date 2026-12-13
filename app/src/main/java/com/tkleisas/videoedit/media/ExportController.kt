@@ -2,6 +2,7 @@ package com.tkleisas.videoedit.media
 
 import android.content.Context
 import android.net.Uri
+import android.util.Log
 import com.tkleisas.videoedit.domain.Project
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -42,6 +43,7 @@ object ExportController {
         if (!busy.compareAndSet(false, true)) return
         val appContext = context.applicationContext
         val name = destination.lastPathSegment ?: "video"
+        Log.i("VideoEditExport", "controller start format=${options?.format} target=$name")
         _state.value = State(running = true, percent = 0, message = "Exporting… 0%")
         runCatching { ExportService.start(appContext) }
 

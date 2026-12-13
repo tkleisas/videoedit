@@ -53,6 +53,7 @@ import com.tkleisas.videoedit.engine.PreviewEngine
 import com.tkleisas.videoedit.media.AndroidMediaImporter
 import com.tkleisas.videoedit.media.ExportController
 import com.tkleisas.videoedit.media.ExportOptions
+import com.tkleisas.videoedit.media.ExportService
 import com.tkleisas.videoedit.media.MediaRefMapper
 import com.tkleisas.videoedit.media.ProxyGenerator
 import com.tkleisas.videoedit.media.persistReadPermission
@@ -221,7 +222,7 @@ fun EditorScreen(
     ) { }
 
     val exportPicker = rememberLauncherForActivityResult(
-        ActivityResultContracts.CreateDocument("video/mp4"),
+        ActivityResultContracts.CreateDocument("video/*"),
     ) { destination ->
         if (destination != null && !exporting) {
             val options = pendingExportOptions
@@ -232,6 +233,9 @@ fun EditorScreen(
                 destination = destination,
                 options = options,
             )
+        } else if (destination == null) {
+            pendingExportOptions = null
+            ExportService.stop(context)
         }
     }
 
@@ -422,7 +426,12 @@ fun EditorScreen(
                 onExport = { options ->
                     pendingExportOptions = options
                     exportDialogOpen = false
-                    exportPicker.launch("videoedit-${System.currentTimeMillis()}.mp4")
+                    // Establish the foreground service while the activity is
+                    // still resumed, before the save picker takes over.
+                    ExportService.start(context)
+                    exportPicker.launch(
+                        "videoedit-${System.currentTimeMillis()}.${options.format.extension}",
+                    )
                 },
             )
         }
