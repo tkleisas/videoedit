@@ -41,8 +41,9 @@ cp local.properties.example local.properties   # if present, otherwise create it
 
 A class must have one reason to change. "Manager", "Helper", "Util" and
 "Engine" classes that accumulate unrelated work are rejected. The native
-`Engine` is lifecycle/transport only; decoding, compositing, audio and export
-live in separate collaborators.
+`Engine` is lifecycle/transport only; decoding lives in `VideoSource`,
+compositing in `GlCompositor`, and audio/export orchestration in Kotlin
+collaborators.
 
 ### Kotlin
 
@@ -50,7 +51,9 @@ live in separate collaborators.
 - Compose state lives in small holders. Do not put edit logic in composables.
 - Pure math goes in `:domain` or a testable file without Compose imports.
 - Explicit imports, trailing commas, 4-space indent, max line 100.
-- No global mutable singletons. Pass dependencies explicitly.
+- Avoid global mutable state. Application-scoped controllers such as
+  `ExportController` are explicit, documented exceptions; pass other
+  dependencies explicitly.
 - Model errors as values (`Result`, sealed state) at boundaries; do not throw
   across JNI.
 - Never hold a lock while calling native code, decoding or doing I/O.
@@ -80,8 +83,8 @@ live in separate collaborators.
 - Layouts must work in portrait and landscape on phones and tablets; use
   constraints, not hard-coded screen sizes.
 - Every interactive element has a content description or a clear text label.
-- Preview is a `SurfaceView`; do not wrap it in scrolling/clipping containers
-  that break the surface.
+- Preview is a `TextureView` inside Compose; do not wrap it in scrolling or
+  clipping containers that break surface composition.
 - No full-resolution bitmaps on the main thread.
 
 ## Pull request checklist
@@ -101,8 +104,8 @@ live in separate collaborators.
 `main` is always buildable. Releases are cut by annotated SemVer tags:
 
 ```bash
-git tag -a v0.1.1 -m "VideoEdit 0.1.1"
-git push origin v0.1.1
+git tag -a v1.1.0 -m "VideoEdit 1.1.0"
+git push origin v1.1.0
 ```
 
 The tag triggers `.github/workflows/release.yml`, which runs the gates and

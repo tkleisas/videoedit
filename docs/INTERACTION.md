@@ -1,7 +1,7 @@
 # Interaction and editing decisions
 
-This is the agreed direction for the next interaction slices. It records the
-decisions so implementation, tests and documentation stay aligned.
+This document records the interaction decisions that are implemented, plus
+explicit future directions, so UI, tests and documentation stay aligned.
 
 ## 1. Settings dialog (implemented)
 
@@ -9,21 +9,19 @@ A gear button in the header opens a modal **Settings** dialog. Settings are
 device preferences, not project data, and are persisted in a small
 `EditorSettings` store; changing them never enters the project undo stack.
 
-Sections and initial options:
+Implemented options:
 
 | Section | Option | Default |
 |---|---|---|
-| Display | Full screen (hide system bars) | on |
-| Display | Keep screen on while playing/exporting | on |
-| Display | Show safe-area guides in preview | off |
+| Display | Full screen (hide system bars) | off |
+| Display | Keep screen on while editing/exporting | on |
+| Display | Show 90% safe-area guides in preview | off |
 | Controls | Jog haptics | on |
-| Controls | Hold-to-boost jog multipliers | on |
-| Controls | Fine mode locks to 1 unit/detent | on |
-| Controls | Snap clip moves to cuts/playhead | on |
-| Timeline | Default zoom | 1× |
-| Timeline | Ruler units | timecode |
-| Export | Default resolution/fps preset | project canvas |
-| Export | Real-time paced preview export warning | shown once |
+
+Hold-to-boost, fine-mode locking, timeline zoom, ruler units and the export
+preset dialog are direct controls, not persisted settings. Snap-to-cut,
+configurable default zoom, selectable ruler units and a one-time real-time
+export warning remain future options.
 
 Full screen is applied through `WindowInsetsControllerCompat` and persisted; it
 must not affect the project canvas or export orientation.
@@ -34,7 +32,7 @@ There are two distinct operations, intentionally kept separate:
 
 ### Ripple reorder, magnetic (implemented)
 
-- Trigger: header **◀ MOVE / MOVE ▶** buttons, and later drag reordering.
+- Trigger: header **◀ MOVE / MOVE ▶** buttons. Drag reordering is future work.
 - The clip changes slot; starts are recomputed contiguously from zero.
 - Source ranges are preserved; transitions that no longer touch are dropped.
 - One undo snapshot per move.
@@ -42,7 +40,8 @@ There are two distinct operations, intentionally kept separate:
 
 ### Free frame nudge, gaps (implemented for MOVE jog mode)
 
-- Trigger: **MOVE jog mode** ring rotation, and later arrow keys / a nudge pad.
+- Trigger: **MOVE jog mode** ring rotation. Arrow keys / a nudge pad are future
+  work.
 - The clip's `start` moves by frames; gaps before/after are preserved.
 - Clamped to `[previous.end, next.start - duration]`; cannot overlap.
 - Moving right can create a gap; moving left can close one, but never past a
@@ -67,8 +66,8 @@ Three hold-to-boost buttons sit under the jog: **×10**, **×100**, **×1000**.
 - Rapid rotation continues to accelerate via detent velocity:
   base units per detent are 1 (slow), 3 (medium), 10 (fast), then multiplied by
   the held rate.
-- Fine mode (hold ring) overrides the multiplier and velocity: exactly 1 unit
-  per detent for precision. A future long-press toggle can latch fine mode.
+- Fine mode (ring hold toggles/latches it) overrides the multiplier and
+  velocity: exactly 1 unit per detent for precision.
 - Applies to SCRUB, TRIM and free MOVE. ZOOM uses its own multiplicative step
   and ignores the ×1000 modifier to avoid jumping to max instantly.
 - Haptics fire per detent, not per unit, and are capped to avoid buzzing during
@@ -101,8 +100,8 @@ Add a **Transform** inspector for the selected clip:
 - The native compositor applies the layer matrix in preview and export; the
   source remains fitted first, then transformed.
 - Slider changes preview live; undo records one item when the interaction ends.
-- Multi-layer/transition compositing applies each layer's transform
-  independently once two-source rendering lands.
+- Multi-layer/transition compositing applies each layer's transform and HDR
+  tone map independently in preview and export.
 
 ## 5b. Overlay / PiP (implemented)
 
@@ -171,11 +170,10 @@ Add a **Transform** inspector for the selected clip:
   file, and stops the foreground service. The empty destination document is
   left for the user to delete.
 
-## 8. Implementation order
+## 8. Future interaction work
 
-1. Settings dialog + full screen persistence.
-2. Timeline pinch/± zoom.
-3. Free frame nudge + ×10/×100/×1000 hold modifiers.
-4. Transform inspector + native layer matrix.
-5. Drag reordering, snapping, cue list polish.
-6. Audio playback/mix and transitions, in parallel with the media milestones.
+1. Drag reordering and snap-to-cut/playhead.
+2. Subtitle cue list with overlap warnings and SRT export.
+3. Media relink flow and real thumbnail/waveform caches.
+4. Opus/WebM audio, 10-bit HDR10 verification and a wider device matrix.
+5. Play Store listing and a faster-than-real-time export path.

@@ -1,6 +1,6 @@
 # Architecture
 
-Status: **1.1**. The Compose shell, timeline model, jog interaction, native
+Status: **1.1.0**. The Compose shell, timeline model, jog interaction, native
 EGL/GLES preview, persistence, SAF import, trim, render plans, hardware decode,
 audio mixdown, transitions, PiP/overlay, HDR tone mapping and MP4/WebM/GIF
 export are in place and verified on physical phones and tablets. Opus/WebM
@@ -12,15 +12,15 @@ audio, a wider device lab and the Play Store listing remain future work.
 |---|---|
 | Platform | Android phones and tablets, minSdk 29, targetSdk 36, arm64-v8a first |
 | UI | Jetpack Compose, adaptive landscape/portrait and tablet layouts |
-| Preview | Native C++ GL compositor (`SurfaceView` → EGL → GLES 3.0), not a player trick |
-| Export | Same render graph as preview, encoded through MediaCodec; MP4/H.264/HEVC/AAC or WebM/VP9 (silent, encoder-dependent) |
-| First scope | Base V1 + optional PiP V2, one audio track, cuts, trim, split, transitions, burn-in subtitles |
+| Preview | Native C++ GL compositor (`TextureView` → EGL → GLES 3.0), not a player trick |
+| Export | Same render graph as preview: MP4/H.264/HEVC/AAC, WebM/VP9 (silent, encoder-dependent), GIF/ImageReader |
+| Scope | Base V1 + optional PiP V2, one audio track, cuts, trim, split, transitions, subtitles, HDR tone mapping |
 | Time | Integer microseconds + rational frame rate; no float seconds for edits |
-| Media access | Photo Picker + MediaStore browsing + persistable SAF URIs |
+| Media access | SAF `OpenDocument` + persistable URIs; Photo Picker/MediaStore browser planned |
 | Native toolchain | C++20, NDK 27.2, CMake; 16 KB page-size compatible |
 | License | GPL-3.0-only |
 | Versioning | SemVer from annotated git tags (`vMAJOR.MINOR.PATCH`) |
-| Tests | TDD for pure logic, seeded property tests, native host tests, device/golden tests |
+| Tests | TDD for pure logic, seeded property tests, native host tests; device/golden tests planned |
 
 ## Principles
 
@@ -28,9 +28,9 @@ audio, a wider device lab and the Play Store listing remain future work.
    A separate "export-only" compositor is how A/V sync and transition bugs are
    born.
 2. **Kotlin owns intent, C++ owns pixels.** The project model, undo, hit
-   testing, permissions and UI live in Kotlin. Decode, compositing, audio
-   mixing, subtitle rasterisation and encoding live in native code. JNI is a
-   thin, versioned boundary.
+   testing, permissions, UI, audio mixdown, subtitle rasterization and export
+   muxing live in Kotlin. Hardware decode, GL compositing and tone mapping live
+   in native code. JNI is a thin, versioned boundary.
 3. **Immutable edits.** `Project` values are replaced, never mutated. Undo is a
    bounded snapshot stack. This removes a whole class of timeline corruption.
 4. **Pure logic first.** Time math, jog mapping, playback clock, zoom window
@@ -56,27 +56,28 @@ audio, a wider device lab and the Play Store listing remain future work.
 │    ├─ timeline edits + undo ────────► domain/                │
 │    ├─ PlaybackClock / TimelineWindow │ (pure, tested)        │
 │    └─ JogMath ───────────────────────┘                       │
-│  PreviewPanel ── SurfaceView ── JNI ──► engine/              │
+│  PreviewPanel ── TextureView ── JNI ──► engine/              │
 └──────────────────────────────────────────────────────────────┘
                               │
 ┌─────────────────────────────▼────────────────────────────────┐
 │ engine/ C++20                                                │
 │  Engine: lifecycle, render thread, transport atomics         │
 │  EglCore: EGL display/context/surface                        │
-│  RenderGraph: which clips contribute to frame t              │
-│  DecoderPool: MediaCodec/FFmpeg sources → external textures  │
-│  Compositor: track passes, transforms, transitions           │
-│  AudioMixer: PCM sources → 48 kHz float mix → Oboe           │
-│  ExportSession: same graph → encoder surface → muxer          │
+│  VideoSource: MediaCodec → SurfaceTexture → external texture │
+│  GlCompositor: transforms, transitions, HDR tone mapping     │
+│  ExportSession: same graph → encoder/ImageReader surface     │
 └──────────────────────────────────────────────────────────────┘
+
+app/ also owns preview audio (MediaPlayer layers), the offline PCM
+mixdown/AAC encoder, GIF/LZW output, subtitle rasterization and export muxing.
 ```
 
 ## Modules
 
 ```
-:app      Compose UI, state holders, MediaStore/SAF adapters, permissions
+:app      Compose UI, state holders, SAF/media adapters, permissions
 :domain   Pure Kotlin: project model, time, timeline ops, jog math, undo
-:engine   JNI wrapper + C++ renderer/audio/export
+:engine   JNI wrapper + native GL renderer/export session
 ```
 
 Dependency rule: `:app → :domain`, `:app → :engine`, and `:engine` must not
@@ -124,8 +125,9 @@ frontend or a second consumer appears.
   preserved, and transitions whose clips are no longer adjacent are dropped.
 - **Free nudge:** MOVE jog mode moves a clip on the frame grid without moving
   neighbours; gaps are preserved and the move is clamped by adjacent clips.
-- **Settings:** device preferences (full screen, keep screen on, haptics) are
-  stored outside the project and does not participate in undo.
+- **Settings:** device preferences (full screen, keep screen on, jog haptics,
+  90% safe-area guides) are stored outside the project and do not participate
+  in undo.
 - **Timeline zoom:** 1×–12×, via header −/+, pinch or the ZOOM jog mode; the
   window follows the playhead and zoom is UI-only.
 - **Transforms:** per-clip scale/rotation/translation live in the normalized
@@ -136,47 +138,45 @@ frontend or a second consumer appears.
   through `EditorState.edit`, which records the pre-edit value and clamps the
   playhead.
 - **Persistence:** project JSON in app storage, atomic write (temp + rename),
-  schema version + migration on load. Autosave on pause and after a debounced
-  idle period. Missing media produces a relink flow, not a crash.
+  schema version plus defaulted-field migration on load. Autosave after a
+  debounced idle period. Missing media falls back to the native test pattern;
+  an explicit relink picker is future work.
 
-## Native engine decomposition
+## Native engine and audio decomposition
 
-The current scaffold contains `Engine`, `EglCore`, `GlCompositor` and the pure
-`core/Timebase.h`. The target decomposition is deliberately granular:
+Current engine classes:
 
-| Class | Responsibility | Must not |
-|---|---|---|
-| `Engine` | render thread, surface lifecycle, transport atomics | decode, mix, mux |
-| `RenderGraph` | resolve tracks/clips/transitions at time `t` | own GL or codecs |
-| `FrameScheduler` | decode-ahead and present deadlines | touch UI state |
-| `MediaSource` | fd/SAF/FFmpeg/MediaExtractor abstraction | know about tracks |
-| `DecoderPool` | bounded MediaCodec decoders, async output | composite |
-| `TexturePool` | OES textures + release fences | decode |
-| `Compositor` | clear, viewport, layer order, output | decide edit semantics |
-| `ClipPass` | transform/opacity/colour conversion for one clip | schedule decoders |
-| `TransitionPass` | crossfade/dip/wipe shaders | own clips |
-| `AudioMixer` | 48 kHz float mix, fades, resample | open Oboe |
-| `AudioSink` | Oboe stream + clock | decode files |
-| `ExportSession` | offline graph iteration, A/V pacing | share preview surfaces |
-| `EncoderSink` | MediaCodec encoder input surface + muxer | composite |
-| `SubtitleRasterizer` | SRT/VTT → atlas/bitmap, libass later | own timeline |
-| `EglCore` | EGL objects only | render |
+| Class | Responsibility |
+|---|---|
+| `Engine` | preview render thread, surface lifecycle, transport atomics |
+| `EglCore` | EGL display/context/surface only |
+| `VideoSource` | MediaCodec decode, seek/frame selection, SurfaceTexture updates |
+| `GlCompositor` | layer matrices, opacity/transitions, HDR tone mapping, subtitles |
+| `ExportSession` | offline frame rendering into MediaCodec/ImageReader surfaces |
+| `core/Timebase.h` | pure rational time math and host tests |
 
-**Threading:** one render thread with the EGL context; a decoder thread (or
-async MediaCodec callback) per active source; one audio thread; JNI methods
-only publish atomics/command structs. Surface changes are owned by the render
-thread. No Kotlin lock is held while native work runs.
+Kotlin app classes own preview audio, media access and muxing:
+`AudioMixdown` (PCM→WAV→AAC), `AacEncoder`, `PreviewAudioEngine` (MediaPlayer
+layers), `VideoExporter`/`GifExporter`, `SubtitleBurnIn`, `ProxyGenerator`,
+`ExportController` and `ExportService`.
 
-**Scrubbing:** frame-accurate path decodes from the nearest keyframe into a
-small forward cache, then presents the requested frame. Editing proxies
-(540p/720p, short GOP, CFR) keep this responsive on 4K sources; export always
-reads originals.
+A future decoder-pool/audio-sink split (`FrameScheduler`, `DecoderPool`,
+`TexturePool`, `AudioMixer`, `EncoderSink`) is intentionally not present yet;
+the current design keeps one preview `VideoSource` per layer and a Kotlin
+export loop. **Threading:** the preview render thread owns its EGL context;
+`VideoSource` performs MediaCodec work on its render-side calls; export runs on
+an IO coroutine; JNI setters publish atomics and wake the render thread. No
+Kotlin lock is held while native work runs.
 
-**Export:** the same graph renders at project fps into a MediaCodec encoder
-input surface. `eglPresentationTimeANDROID` sets PTS. Audio is mixed offline in
-blocks and encoded to AAC. FFmpeg is the mux/format fallback, not the primary
-codec path. The first export target is MP4/H.264/AAC; HEVC, WebM and GIF come
-later.
+**Scrubbing:** the frame-accurate path decodes from the nearest keyframe,
+selects the requested frame and presents it. 720p editing proxies keep this
+responsive on 4K sources; export always reads originals.
+
+**Export:** the same graph renders at the selected output fps into a MediaCodec
+encoder input surface. `eglPresentationTimeANDROID` sets PTS. Audio is mixed
+offline to a WAV (10-minute cap), encoded to AAC-LC and muxed with MP4. HEVC is
+supported; WebM/VP9 is capability-gated and silent; GIF uses an ImageReader and
+software LZW. FFmpeg is not linked in this build.
 
 ## Preview, scrub and export flows
 
@@ -190,9 +190,10 @@ later.
 - **Surface path:** a `TextureView` SurfaceTexture feeds EGL; the decoder has a
   separate SurfaceTexture attached to the render thread's GL context. This
   avoids the SurfaceView/Compose hole-punching issues found on the tablet.
-- **Playing:** Kotlin owns the transport clock for the first cut
-  (`PlaybackClock`), pushes playhead updates, and the engine schedules frames.
-  Audio becomes the clock when the mixer lands; video follows audio PTS.
+- **Playing:** Kotlin owns the transport clock (`PlaybackClock`), pushes
+  playhead updates, and the engine schedules frames. Preview audio is OS-mixed
+  MediaPlayer layers and is not the clock yet; export audio is muxed
+  independently from the video PTS.
 - **Export:** Kotlin owns the MediaCodec H.264/HEVC encoder and MediaMuxer;
   `ExportSession` owns a private EGL context and renders `RenderGraph` frames
   into the encoder input surface with EGL presentation timestamps. Audio is
@@ -234,17 +235,18 @@ later.
 
 ## Media access and gotchas
 
-- **Library:** MediaStore browse (`READ_MEDIA_VIDEO`, Android 14 selected-media
-  permission) and the system Photo Picker. No `MANAGE_EXTERNAL_STORAGE`.
-  Audio import through SAF with persistable permission.
+- **Library:** SAF `OpenDocument` with persistable read permission for video,
+  overlay, audio and SRT. No `MANAGE_EXTERNAL_STORAGE`. A MediaStore browse
+  screen and the Photo Picker shortcut are future work; the declared media
+  permissions are reserved for that browser.
 - **FDs:** SAF URIs are opened in Kotlin and detached FDs are passed to native.
   Native owns and closes its duplicate. Never pass a path that only exists in
   another app's sandbox.
 - **Rotation:** honour the MP4 rotation matrix for thumbnails, proxy generation,
   preview and export.
-- **VFR:** phone captures are often variable frame rate. Normalise to the
-  project CFR on the editing path; preserve original timing for export where
-  possible.
+- **VFR:** phone captures are often variable frame rate. Preview/export sample
+  by project-time PTS; a dedicated CFR normalisation pass is not implemented,
+  so very irregular sources can show timing jitter.
 - **HDR/10-bit:** the importer reads `KEY_COLOR_TRANSFER` and
   `KEY_COLOR_STANDARD` into `HdrKind` (`PQ`, `HLG`, `BT2020`). Old projects
   with only `isHdr=true` are treated as PQ. Every video layer carries its HDR
@@ -261,8 +263,9 @@ later.
   `ProxyCache.evictionPlan` is a pure LRU-by-mtime policy (oldest first) and
   `evict` deletes down to a 512 MB budget after generation and on app start.
   Missing proxies fall back to originals; export always reads originals.
-- **Thumbnails/waveforms:** generated at import into bounded caches; never
-  decode full-resolution frames on the UI thread.
+- **Thumbnails/waveforms:** not generated yet. The timeline audio lane draws a
+  schematic waveform and clips show names/durations; real thumbnail and waveform
+  caches are future work and must stay off the UI thread.
 
 ## UI and jog
 
@@ -294,12 +297,14 @@ TDD is mandatory for pure logic and bug fixes. The full policy is in
 
 - Domain: unit + seeded property tests, serialization round-trip, time edge
   cases (`29.97`, frame-start rounding), undo limits.
-- App: pure state math (`PlaybackClock`, `TimelineWindow`), Compose UI tests,
-  layout screenshots once the screens stabilise.
-- Native: host CTest for `core/`; instrumented tests for EGL/MediaCodec/JNI;
-  golden-frame comparisons with a tolerance; `ffprobe` validation of exports.
-- CI: unit tests, lint, debug build, native host tests. Release: same gates +
-  signed APK/AAB on `v*.*.*` tags.
+- App: pure state math (`PlaybackClock`, `TimelineWindow`), export options,
+  proxy eviction, GIF LZW and HDR metadata mapping. Compose UI tests and layout
+  screenshots are planned.
+- Native: host CTest for `core/`; manual device verification of EGL/MediaCodec;
+  `ffprobe` validation of exports. Instrumented JNI and golden-frame tests are
+  planned.
+- CI: 156 JVM tests, 7 native host tests, lint, debug build. Release: same gates
+  + signed APK/AAB on `v*.*.*` tags.
 
 ## Versioning and release
 
@@ -307,15 +312,15 @@ TDD is mandatory for pure logic and bug fixes. The full policy is in
 
 - Exact tag `v1.2.3` → version name `1.2.3`, code `10203000` plus commit offset.
 - Commits after a tag → `1.2.3+N.gHASH` build metadata.
-- No git → `VERSION` fallback (`0.1.0`).
+- No git → `VERSION` fallback (`1.1.0`).
 - VersionCode = `major*10,000,000 + minor*100,000 + patch*1,000 + commits`
   (commits capped at 999).
 
 Create a release with:
 
 ```bash
-git tag -a v0.1.0 -m "VideoEdit 0.1.0"
-git push origin v0.1.0
+git tag -a v1.1.0 -m "VideoEdit 1.1.0"
+git push origin v1.1.0
 ```
 
 The release workflow runs tests/lint, builds `app-release.apk` and
@@ -331,27 +336,16 @@ Without the secrets the build falls back to the debug key and prints a warning.
 
 ## Roadmap
 
-| Milestone | Contents |
+| Milestone | Status |
 |---|---|
-| 0.1 | Scaffold, model, jog, timeline, native EGL test pattern, CI/CD, tests |
-| 0.2 | Import + metadata, persistence, trim gestures, render plan, native decode/scrub (verified on device) |
-| 0.3 | Clip reorder, audio/SRT import, subtitle editor+burn-in, video-only export, settings, zoom, frame nudge, rate modifiers, transforms (done); audio playback/mix, proxies, transitions next |
-| 0.4 | Audio track, waveform, preview layers, mixdown + AAC mux (done; A/V drift correction next) |
-| 0.5 | Crossfade transitions, overlay/PiP (done), wipe/slide shaders |
-| 0.7 | Export canvas presets, dip-to-black, exported aspect presets, wipes (done); PiP/overlays (done), slide, WebM/GIF, HDR |
-| 0.10 | PiP/overlay track and V2 lane, slide transitions, dip-to-white (done); WebM/GIF, HDR, stable signing |
-| 0.11 | Transition-aware audio fades shared by preview and export (done) |
-| 0.12 | App-scoped export controller and media-processing foreground service (done) |
-| 0.13 | Stable release signing via GitHub secrets (done) |
-| 0.14 | WebM/VP9 container where an encoder exists, capability-gated (done) |
-| 0.15 | In-app and notification export cancellation (done) |
-| 0.16 | GIF export through the native graph (done) |
-| 0.17 | HDR source detection and SDR warning (done) |
-| 0.18 | Adaptive launcher icon and preview safe-area guides (done) |
-| 0.19 | Export fps presets (project/24/25/30) with texture reuse (done) |
-| 0.20 | Proxy cache LRU eviction (done); tone mapping, performance/device matrix, 1.0 |
-| 1.0 | Local-first feature set, export presets/containers, foreground export, GIF, signing and polish (done) |
-| 1.1 | HDR PQ/HLG/BT.2020 detection and SDR tone mapping (done); Opus/WebM audio, device lab and Play listing remain |
+| 0.1–0.4 | Model, jog/timeline, decode/scrub, trim/reorder, audio/SRT import, subtitles, mixdown + AAC, transforms, settings, zoom, frame nudge, rate modifiers — done |
+| 0.5–0.9 | Crossfade, dip/wipe, PiP/overlay, mobile canvas presets, export presets, proxies — done |
+| 0.10–0.13 | Slide/dip-white, transition audio, foreground/background export, stable signing — done |
+| 0.14–0.17 | Capability-gated WebM, cancellation, GIF, HDR detection — done |
+| 0.18–0.20 | Adaptive icon, safe-area guides, fps presets, proxy LRU — done |
+| 1.0 | Local-first feature set and release documentation — done |
+| 1.1 | HDR PQ/HLG/BT.2020 tone mapping in preview/export — done |
+| Future | 10-bit HDR10 verification, Opus/WebM audio, 60 fps backpressure, relink/thumbnails/real waveforms, device lab, Play listing |
 
 ## Known risks
 

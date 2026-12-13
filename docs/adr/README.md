@@ -8,6 +8,7 @@ changes, add a new ADR that supersedes the old one; do not rewrite history.
 | [0001](0001-gpl-3-only.md) | GPL-3.0-only license and FFmpeg implications |
 | [0002](0002-native-gl-compositor.md) | Native GL compositor as the single render path |
 | [0003](0003-versioning-by-tag.md) | SemVer from git tags and tag-driven releases |
+| [0004](0004-render-path-refinements.md) | TextureView, MediaCodec-only, Kotlin audio/muxing, capability gates |
 
 Template:
 

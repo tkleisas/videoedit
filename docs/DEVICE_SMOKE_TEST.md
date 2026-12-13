@@ -3,14 +3,29 @@
 Run this on a physical device after renderer or media changes. Record the
 device, OS, clip and observed result in the PR.
 
-## Current verified result
+## Latest release verification (v1.1.0, RMX3760)
 
 | Field | Value |
 |---|---|
-| Device | TB361FU tablet, 2560×1600 |
-| OS | Android 16 (API 36) |
-| Build | debug, arm64-v8a |
-| Clip | 1280×720 H.264 + AAC, 30 fps, 6 s, generated with FFmpeg |
+| Device | RMX3760 phone, 720×1600, Android 15 (API 35) |
+| Version | `versionName=1.1.0`, `versionCode=10100000` |
+| Install | signed release APK installed over v1.0.0 without uninstalling |
+| Signer | `CN=VideoEdit, OU=Release, O=tkleisas, C=GR` |
+| HDR | 8-bit HLG gray 128 → ~155 in preview and exported frame; 8-bit PQ pattern preview/export |
+| Decode limit | HEVC profiles 1/4 only; no Main10 decoder, so true 10-bit HDR10 unverified |
+| Other | GIF, 24 fps, background export, cancellation, PiP, slide/dip, adaptive icon and safe-area guides verified |
+
+## Cumulative device checks
+
+Earlier rows were verified on TB361FU (tablet, Android 16) and/or RMX3760
+(phone, Android 15). Builds range from debug milestones through the v1.1.0
+release.
+
+| Field | Value |
+|---|---|
+| Devices | RMX3760 phone (Android 15); TB361FU tablet (Android 16) |
+| Builds | debug milestones through the signed v1.1.0 release |
+| Clip | 1280×720 H.264 + AAC, 30 fps, 6 s, generated with FFmpeg; HDR HLG/PQ variants |
 | Import | SAF `OpenDocument` → persistent URI → metadata |
 | Decode | MediaCodec → SurfaceTexture → GL external texture |
 | Scrub | tap 13.5 s showed source frame 1.5 s; trim changed clip 6.0 s → 3.8 s |
@@ -20,7 +35,7 @@ device, OS, clip and observed result in the PR.
 | Export | H.264 1920×1080 30 fps, 475 frames, 15.833 s, 4.4 MB |
 | Export verification | `ffprobe`: `avg_frame_rate=30/1`, `nb_read_frames=475`; sampled frame matches source time |
 | Reorder | selected imported clip moved from slot 2 to slot 1; starts stayed contiguous; status showed **Clip moved** |
-| Audio import | 8 s MP3 appended to A1 at 12 s with waveform |
+| Audio import | 8 s MP3 appended to A1 at 12 s with schematic waveform lane |
 | Subtitle import | two-cue SRT replaced S1; cue text overlaid the preview at 1 s |
 | Subtitle editor | added a cue at the playhead, edited text to **New subtitleHello**, saved; overlay updated on close |
 | Subtitle burn-in | exported frame at 1.2 s contains **Imported subtitle line one**; 8 s frame is clean |
@@ -54,7 +69,7 @@ device, OS, clip and observed result in the PR.
 | HDR decode limits | codec probe lists HEVC profiles 1/4 only (Main/MainStill); the 10-bit Main10 PQ clip produced no frames on this phone |
 | Branding/guides | adaptive icon shows the teal jog ring/amber play mark; Settings → Safe-area guides draws the 90% teal rectangle over the preview |
 | Export fps | selected 24 fps on a 30 fps timeline: 1280×720, `avg_frame_rate=24/1`, 288 frames, 12.05 s |
-| Release signing | v0.20.0 release installed over the previous version without uninstalling; versionCode 2,000,000; signer `CN=VideoEdit, OU=Release, O=tkleisas, C=GR` |
+| Release signing | v0.20.0 → v1.0.0 → v1.1.0 installed in place; v1.1.0 versionCode 10,100,000; signer `CN=VideoEdit, OU=Release, O=tkleisas, C=GR` |
 
 ## Procedure
 
@@ -66,12 +81,16 @@ device, OS, clip and observed result in the PR.
      /tmp/videoedit-test.mp4
    adb push /tmp/videoedit-test.mp4 /sdcard/Download/videoedit-test.mp4
    ```
-2. Install and launch:
+2. Install and launch. For a release check, download the tag's APK and install it
+   over the previous stable release; for debug work, use the debug APK.
    ```bash
    ./gradlew :app:assembleDebug
    adb install -r app/build/outputs/apk/debug/app-debug.apk
+   # or: adb install -r /tmp/videoedit-1.1.0-arm64-v8a.apk
    adb shell am start -n com.tkleisas.videoedit/.MainActivity
    ```
+   Local debug builds can be signed with the release key via the
+   `VIDEOEDIT_*` environment variables so they also install in place.
 3. Tap **IMPORT**, choose the clip, wait for the clip to appear at the end of
    V1 and the preview badge to switch to **DECODE**.
 4. Tap inside the clip; the source time in the burned-in test pattern must match
@@ -88,19 +107,43 @@ device, OS, clip and observed result in the PR.
      -show_entries stream=codec_name,width,height,avg_frame_rate,nb_read_frames \
      -of default=noprint_wrappers=1 /tmp/out.mp4
    ```
-   Expected: the selected video codec, project width/height, project fps,
-   duration rounded to the frame grid, and a 48 kHz stereo AAC track.
+   Expected: the selected video codec, selected canvas width/height, selected
+   output fps, duration rounded to the frame grid, and a 48 kHz stereo AAC
+   track.
 8. Tap **CC** in the timeline header, add a cue, edit the text, and save; the
    preview overlay must update. Export again and extract a frame inside the
    cue to verify burn-in.
 9. Check `adb logcat -s VideoEditEngine VideoEditSource VideoEditGl VideoEditExport`
    for errors.
 
+## Release-specific checks
+
+1. **Background export:** start an export, press Home, confirm
+   `dumpsys activity services com.tkleisas.videoedit` shows `ExportService`
+   foreground, and the MP4 completes.
+2. **Cancel:** tap **CANCEL** in the progress banner; status shows
+   **Export cancelled**, the service stops, and the destination stays empty.
+3. **GIF:** choose GIF, export, and verify with `ffprobe` (`codec_name=gif`,
+   10 fps, no LZW errors) plus a sampled frame containing the expected video
+   and subtitle.
+4. **HDR:** import 8-bit HLG and PQ clips (Main profile). Preview and an
+   exported frame must be tone-mapped, not black. A 10-bit Main10 file is only
+   usable on a device whose codec list includes Main10.
+5. **WebM:** the option is enabled only when `video/x-vp9` encoder creation
+   succeeds; otherwise the dialog explains the limitation and MP4 still works.
+6. **FPS/canvas:** export 24 fps and a 9:16 canvas; `ffprobe` must report
+   `avg_frame_rate=24/1` and the selected portrait dimensions.
+
 ## Known gaps
 
-- Export/preview are silent; audio playback and AAC muxing are next.
-- Export is real-time paced to avoid encoder-surface frame drops; 60 fps
-  output is not offered because it exceeds that budget on the test phone.
-- HDR/10-bit and VFR sources are not normalized yet.
+- Export is real-time paced to avoid encoder-surface frame drops; 60 fps output
+  is not offered because it exceeds that budget on the test phone.
+- HDR is tone-mapped to SDR; true 10-bit HDR10 needs a Main10 decoder (absent on
+  RMX3760). VFR is sampled by project time, not normalized.
 - V2 overlay is hidden while a V1 transition owns both decoders.
-- Reordering ignores/drops transitions attached to the moved clip.
+- WebM is silent and unavailable on devices without a VP9 encoder.
+- Audio mixdown is capped at 10 minutes; clip speed != 1 is not time-stretched.
+- Missing media falls back to the test pattern; an explicit relink flow and
+  real thumbnails/waveforms are not implemented.
+- Magnetic reorder drops transitions whose clips stop touching; this is
+  intentional, not silent corruption.

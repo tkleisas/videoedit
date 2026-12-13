@@ -1,7 +1,7 @@
 # 0002: Native GL compositor as the single render path
 
 Date: 2026-12-12
-Status: Accepted
+Status: Partially superseded by ADR 0004 (render path implementation details)
 
 ## Context
 

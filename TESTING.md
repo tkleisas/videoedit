@@ -29,12 +29,12 @@ Rules:
 | Layer | Location | Runs | What it covers |
 |---|---|---|---|
 | Domain unit | `domain/src/test` | JVM, every CI run | time, fps, project model, split/trim, undo, jog mapping, serialization |
-| App unit | `app/src/test` | JVM, every CI run | playback clock, timeline window, state reducers, formatting |
-| Native host | `engine/src/test/cpp` | CMake/CTest, every CI run | timebase and host-testable render/audio math |
-| Compose UI | `app/src/androidTest` (next) | device/emulator | gestures, semantics, adaptive layout, jog callbacks |
-| JNI/EGL contract | `engine/src/androidTest` (next) | device | surface lifecycle, engine create/destroy, no leaks across 100 cycles |
-| Golden frames | device instrumentation (next) | device matrix | deterministic compositor output, transitions, subtitles |
-| Export validation | device + host `ffprobe` (next) | nightly/release | duration, frame count, A/V offset, codec/container metadata |
+| App unit | `app/src/test` | JVM, every CI run | playback clock, timeline window, export options, GIF LZW, proxy eviction, metadata mapping |
+| Native host | `engine/src/test/cpp` | CMake/CTest, every CI run | timebase, frame selection, transform math |
+| Compose UI | `app/src/androidTest` (planned) | device/emulator | gestures, semantics, adaptive layout, jog callbacks |
+| JNI/EGL contract | `engine/src/androidTest` (planned) | device | surface lifecycle, engine create/destroy, leak cycles |
+| Golden frames | device instrumentation (planned) | device matrix | deterministic compositor output, transitions, subtitles, HDR |
+| Export validation | manual device + `ffprobe` now; automation planned | release/manual | duration, frame count, A/V offset, codec/container metadata |
 
 ### Current coverage
 
@@ -43,8 +43,9 @@ Rules:
 - `TimelineOpsTest`: razor splits, source mapping, trim-in/out clamping,
   append, transition cleanup, duration.
 - `TimelinePropertyTest`: 250 seeded splits and 250 seeded trims per run.
-- `RenderPlanTest`: source-time mapping, speed, centred transitions, fades,
-  muted/hidden tracks, subtitles, frame lookup.
+- `RenderPlanTest`: source-time mapping, speed, centred transitions, V2 overlay
+  ordering, transform propagation, fades, transition audio gating, muted/hidden
+  tracks, subtitles, frame lookup and duration extension.
 - `ProjectCodecTest`/`ProjectStoreTest`: versioning, validation, atomic writes,
   corrupt-file isolation, newest-first listing.
 - `ReorderTest`: first/last/middle moves, clamping, contiguous starts,
@@ -55,9 +56,6 @@ Rules:
 - `TransformMathTest`/`layer_transform_test`: domain clamps, rotation snaps,
   aspect-correct native NDC matrix.
 - `AudioFadeTest`: volume/fade envelope shared by the audio mixdown.
-- `RenderPlanTest`: two-layer transition plan/progress, V2 overlay ordering,
-  transform propagation, transition audio gating, audio-layer inclusion and
-  duration extension.
 - `TransitionAudioTest`: linear gain envelope inside the transition window,
   outgoing/incoming roles, full gain outside, and tiny durations.
 - Device transition verification: two decoders active in preview; exported
@@ -98,8 +96,9 @@ Rules:
 - `texture_rotation_test` (C++): display aspect and centered texture transforms
   for 0°, 90°, 180° and 270° metadata rotation.
 - Device smoke test: SAF import, MediaCodec decode, scrub, trim, playback,
-  persistence and video-only export verified on TB361FU/Android 16. See
-  [docs/DEVICE_SMOKE_TEST.md](docs/DEVICE_SMOKE_TEST.md).
+  persistence, audio/AAC, transitions, PiP, GIF, HDR tone mapping, 24 fps and
+  background export verified on TB361FU and RMX3760. Latest release v1.1.0 is
+  installed on RMX3760. See [docs/DEVICE_SMOKE_TEST.md](docs/DEVICE_SMOKE_TEST.md).
 
 ## Running
 
@@ -111,10 +110,11 @@ Rules:
 ./scripts/test-native.sh
 
 # Everything CI runs
+./scripts/test-native.sh
 ./gradlew :domain:test :app:testDebugUnitTest :app:lintDebug :app:assembleDebug
 ```
 
-Device tests will use:
+When instrumentation tests land, they will run with:
 
 ```bash
 ./gradlew :app:connectedDebugAndroidTest
@@ -132,7 +132,10 @@ Device tests will use:
 Do not chase coverage with getter tests. Uncovered lines in error paths need a
 reason, not a blanket exclusion.
 
-## Golden frames and exports
+## Golden frames and exports (planned policy)
+
+The repository does not yet contain golden-frame instrumentation. These are the
+rules new golden tests should follow:
 
 - Render a fixed project (solid colours, known transition, known subtitle) at
   fixed timestamps. Compare RGBA8 frames with a small per-channel tolerance or

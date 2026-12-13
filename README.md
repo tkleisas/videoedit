@@ -7,11 +7,11 @@ A local-first video editor for Android phones and tablets, built with Kotlin,
 Jetpack Compose and a native C++ GL renderer. The jog dial is a primary input:
 scrub, trim and zoom without leaving the timeline.
 
-**Status: 1.1.** The adaptive Compose shell, immutable timeline model, undo,
+**Status: 1.1.0.** The adaptive Compose shell, immutable timeline model, undo,
 jog interaction, project persistence, SAF import, trim handles, native
 MediaCodec → SurfaceTexture → GL preview, audio, transitions, PiP/overlay and
-MP4/WebM/GIF export are working on physical phones and tablets. No network
-access, accounts or analytics.
+MP4/GIF export are working on physical phones and tablets; WebM/VP9 is
+capability-gated. No network access, accounts or analytics.
 
 ```
 Landscape / tablet
@@ -25,7 +25,7 @@ Landscape / tablet
 └────────────────────────────────────────────────────┘
 ```
 
-## What works in 0.1 / 0.2
+## Features
 
 - Compose UI with landscape/tablet and portrait layouts.
 - Native `TextureView` → EGL → GLES 3.0 preview, with hardware MediaCodec
@@ -34,7 +34,7 @@ Landscape / tablet
   transport.
 - Immutable project model with rational frame rate, integer-microsecond time,
   split/trim-in/trim-out operations, snapshot undo.
-- Timeline canvas with clips, audio waveform placeholder, subtitle cues,
+- Timeline canvas with clips, a schematic audio waveform lane, subtitle cues,
   ruler, playhead, tap-to-seek/select, draggable trim handles and magnetic
   clip reordering (MOVE jog mode or header buttons; contiguous starts,
   transitions that no longer touch are dropped).
@@ -64,8 +64,8 @@ Landscape / tablet
   when the device exposes a VP9 encoder; the RMX3760 test phone has no
   VP8/VP9 encoder, so it disables the option with an explanation.
 - GIF export uses the same native render graph with an offscreen ImageReader:
-  854×480 (480 px short-side cap), 10 fps, fixed 256-colour palette, 15 s max,
-  silent. Subtitle burn-in and PiP are included.
+  a 480 px short-side cap (854×480 for 16:9), 10 fps, fixed 256-colour palette,
+  15 s max, silent. Subtitle burn-in and PiP are included.
 - HDR sources are detected at import (PQ/HLG transfer or BT.2020 primaries),
   tagged **HDR** on the clip and in the import status. The native shader
   tone-maps PQ/HLG/BT.2020 to SDR in preview, MP4, GIF and overlay layers, with
@@ -81,8 +81,8 @@ Landscape / tablet
 - Pure `RenderPlanBuilder` resolving clips, source time, fades, transitions
   and subtitles for a frame; the native renderer resolves the active layer and
   seeks its decoder to the mapped source time.
-- MP4 export at the project canvas/fps rendered by the native GL engine into a
-  MediaCodec encoder surface and muxed with MediaMuxer.
+- MP4 export at the chosen canvas and frame rate, rendered by the native GL
+  engine into a MediaCodec encoder surface and muxed with MediaMuxer.
 - Adaptive launcher icon, settings dialog (full screen, keep screen on, jog
   haptics, 90% safe-area guides), timeline −/+ and pinch zoom, hold-to-boost
   ×10/×100/×1000 jog rates, and free frame-by-frame clip nudges that preserve
@@ -107,8 +107,8 @@ Landscape / tablet
   stretched yet.
 - One base video track plus one overlay track; V2 is hidden while a V1
   transition owns both decoders.
-- HDR tone mapping, an Opus/WebM audio path, a wider device lab and the Play
-  Store listing remain future work.
+- An Opus/WebM audio path, a wider device lab and the Play Store listing
+  remain future work.
 
 ## Build
 
@@ -134,12 +134,13 @@ Testing policy: [TESTING.md](TESTING.md). Architecture and release process:
 
 ## Releases
 
-Versioning is SemVer from annotated tags. Pushing `v0.1.0` builds signed
-release artifacts and publishes a GitHub Release:
+Latest: [v1.1.0](https://github.com/tkleisas/videoedit/releases/tag/v1.1.0)
+(HDR tone mapping). Versioning is SemVer from annotated tags. Pushing a `vMAJOR.MINOR.PATCH` tag
+builds signed release artifacts and publishes a GitHub Release:
 
 ```bash
-git tag -a v0.1.0 -m "VideoEdit 0.1.0"
-git push origin v0.1.0
+git tag -a v1.1.0 -m "VideoEdit 1.1.0"
+git push origin v1.1.0
 ```
 
 Releases are signed with the repository's stable release key, so successive
