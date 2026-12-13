@@ -209,6 +209,17 @@ Java_com_tkleisas_videoedit_engine_NativeBridge_nativeExportRenderFrame(
     return session->renderFrame(timeUs, presentationTimeNs) ? JNI_TRUE : JNI_FALSE;
 }
 
+extern "C" JNIEXPORT void JNICALL
+Java_com_tkleisas_videoedit_engine_NativeBridge_nativeExportSetPacingEnabled(
+    JNIEnv*,
+    jclass,
+    jlong handle,
+    jboolean enabled
+) {
+    auto* session = reinterpret_cast<ve::ExportSession*>(handle);
+    if (session != nullptr) session->setPacingEnabled(enabled == JNI_TRUE);
+}
+
 extern "C" JNIEXPORT jboolean JNICALL
 Java_com_tkleisas_videoedit_engine_NativeBridge_nativeSetVideoSource(
     JNIEnv* env,

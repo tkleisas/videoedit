@@ -7,7 +7,7 @@ A local-first video editor for Android phones and tablets, built with Kotlin,
 Jetpack Compose and a native C++ GL renderer. The jog dial is a primary input:
 scrub, trim and zoom without leaving the timeline.
 
-**Status: 0.15 in development.** The adaptive Compose shell, immutable timeline
+**Status: 0.16 in development.** The adaptive Compose shell, immutable timeline
 model, undo, jog interaction, project persistence, SAF import, trim handles,
 native MediaCodec → SurfaceTexture → GL preview, audio, transitions, PiP and
 MP4 export are working on physical phones and tablets. HDR, WebM/GIF and the
@@ -58,9 +58,12 @@ Landscape / tablet
   same envelope: outgoing fades before the cut, incoming fades after it.
 - Export presets: 1080p/720p, H.264 or HEVC, 16:9/9:16/1:1/4:5 output
   canvas, AAC audio. Project content is letterboxed into the chosen canvas.
-- MP4 or WebM/VP9 containers. WebM is silent in this build and is offered only
+- MP4, WebM/VP9 or GIF output. WebM is silent in this build and is offered only
   when the device exposes a VP9 encoder; the RMX3760 test phone has no
   VP8/VP9 encoder, so it disables the option with an explanation.
+- GIF export uses the same native render graph with an offscreen ImageReader:
+  854×480 (480 px short-side cap), 10 fps, fixed 256-colour palette, 15 s max,
+  silent. Subtitle burn-in and PiP are included.
 - Export is owned by an application-level controller and a media-processing
   foreground service, with an ongoing progress notification; it keeps running
   when the editor is backgrounded or the activity is recreated. Cancel from the
@@ -77,7 +80,7 @@ Landscape / tablet
   frame-by-frame clip nudges that preserve gaps.
 - Per-clip transform inspector (scale 25–400%, rotation with ±90° snaps,
   normalized X/Y), applied by the native GL renderer in preview and export.
-- 141 JVM tests including seeded property tests, native host time/seek/export/
+- 146 JVM tests including seeded property tests, native host time/seek/export/
   transform tests, CI and tag-driven releases. Device verification:
   [docs/DEVICE_SMOKE_TEST.md](docs/DEVICE_SMOKE_TEST.md).
 

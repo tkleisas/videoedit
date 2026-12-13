@@ -94,6 +94,20 @@ class ExportOptionsTest {
     }
 
     @Test
+    fun gif_caps_the_short_side_at_480() {
+        val options = ExportOptions.forProject(
+            project(CanvasSpec.Landscape1080p),
+            shortSide = 1080,
+            codec = ExportCodec.H264,
+            format = ExportFormat.GIF,
+        )
+        assertEquals(854, options.width)
+        assertEquals(480, options.height)
+        assertEquals("gif", options.format.extension)
+        assertFalse(options.hasAudio)
+    }
+
+    @Test
     fun square_stays_square() {
         val options = ExportOptions.forProject(
             project(CanvasSpec.Square1080),

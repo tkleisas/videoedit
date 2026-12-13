@@ -343,7 +343,7 @@ bool ExportSession::renderFrame(int64_t timeUs, int64_t presentationTimeNs) {
     // MVP pacing: real-time. The encoder input surface is a BufferQueue and
     // can drop frames if we submit much faster than the hardware encoder can
     // consume. A backpressure-based renderer can remove this later.
-    if (swapped) {
+    if (swapped && pacingEnabled_) {
         const auto now = std::chrono::steady_clock::now();
         if (!paceStarted_) {
             paceStarted_ = true;

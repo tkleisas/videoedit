@@ -127,6 +127,8 @@ internal object NativeBridge {
         presentationTimeNs: Long,
     ): Boolean
 
+    @JvmStatic external fun nativeExportSetPacingEnabled(handle: Long, enabled: Boolean)
+
     @JvmStatic external fun nativeExportSetSubtitle(handle: Long, bitmap: Bitmap): Boolean
 
     @JvmStatic external fun nativeExportClearSubtitle(handle: Long)
@@ -215,6 +217,10 @@ class ExportEngine : AutoCloseable {
     fun renderFrame(timeUs: Long, presentationTimeNs: Long): Boolean {
         if (handle == 0L) return false
         return NativeBridge.nativeExportRenderFrame(handle, timeUs, presentationTimeNs)
+    }
+
+    fun setPacingEnabled(enabled: Boolean) {
+        if (handle != 0L) NativeBridge.nativeExportSetPacingEnabled(handle, enabled)
     }
 
     fun setSubtitle(bitmap: Bitmap): Boolean {

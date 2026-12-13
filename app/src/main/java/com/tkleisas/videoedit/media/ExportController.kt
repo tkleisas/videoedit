@@ -51,11 +51,7 @@ object ExportController {
 
         job = scope.launch {
             val result = runCatching {
-                VideoExporter(appContext).export(
-                    project = project,
-                    destination = destination,
-                    options = options,
-                ) { percent ->
+                val onProgress: (Int) -> Unit = { percent ->
                     _state.update {
                         if (it.running) {
                             it.copy(percent = percent, message = "Exporting… $percent%")
@@ -64,7 +60,22 @@ object ExportController {
                         }
                     }
                     ExportNotifier.update(appContext, percent)
-                }.getOrThrow()
+                }
+                if (options?.format == ExportFormat.GIF) {
+                    GifExporter(appContext).export(
+                        project = project,
+                        destination = destination,
+                        options = options,
+                        onProgress = onProgress,
+                    ).getOrThrow()
+                } else {
+                    VideoExporter(appContext).export(
+                        project = project,
+                        destination = destination,
+                        options = options,
+                        onProgress = onProgress,
+                    ).getOrThrow()
+                }
             }
             if (_state.value.running) {
                 _state.value = if (result.isSuccess) {

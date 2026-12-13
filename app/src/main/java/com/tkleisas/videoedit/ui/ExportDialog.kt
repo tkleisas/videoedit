@@ -88,17 +88,26 @@ fun ExportDialog(
                     letterSpacing = 1.2.sp,
                     fontFamily = FontFamily.Monospace,
                 )
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    FilterChip(
-                        selected = shortSide == 1080,
-                        onClick = { shortSide = 1080 },
-                        label = { Text("1080p", fontSize = 8.sp) },
+                if (format == ExportFormat.GIF) {
+                    Text(
+                        text = "480p max · 15 s max · 10 fps",
+                        color = MaterialTheme.colorScheme.onSurface,
+                        fontSize = 9.sp,
+                        fontFamily = FontFamily.Monospace,
                     )
-                    FilterChip(
-                        selected = shortSide == 720,
-                        onClick = { shortSide = 720 },
-                        label = { Text("720p", fontSize = 8.sp) },
-                    )
+                } else {
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        FilterChip(
+                            selected = shortSide == 1080,
+                            onClick = { shortSide = 1080 },
+                            label = { Text("1080p", fontSize = 8.sp) },
+                        )
+                        FilterChip(
+                            selected = shortSide == 720,
+                            onClick = { shortSide = 720 },
+                            label = { Text("720p", fontSize = 8.sp) },
+                        )
+                    }
                 }
                 Spacer(Modifier.height(6.dp))
                 Text(
@@ -125,15 +134,22 @@ fun ExportDialog(
                     letterSpacing = 1.2.sp,
                     fontFamily = FontFamily.Monospace,
                 )
-                if (format == ExportFormat.WEBM) {
-                    Text(
+                when (format) {
+                    ExportFormat.WEBM -> Text(
                         text = "VP9  ·  WebM export is silent",
                         color = MaterialTheme.colorScheme.onSurface,
                         fontSize = 9.sp,
                         fontFamily = FontFamily.Monospace,
                     )
-                } else {
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+
+                    ExportFormat.GIF -> Text(
+                        text = "GIF  ·  fixed 256 colours  ·  silent",
+                        color = MaterialTheme.colorScheme.onSurface,
+                        fontSize = 9.sp,
+                        fontFamily = FontFamily.Monospace,
+                    )
+
+                    ExportFormat.MP4 -> Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         ExportCodec.entries.forEach { candidate ->
                             FilterChip(
                                 selected = codec == candidate,
@@ -145,10 +161,15 @@ fun ExportDialog(
                 }
                 Spacer(Modifier.height(10.dp))
                 Text(
-                    text = if (options.hasAudio) {
-                        "OUTPUT  ${options.width} × ${options.height}  ·  48 kHz AAC"
-                    } else {
-                        "OUTPUT  ${options.width} × ${options.height}  ·  VP9"
+                    text = when {
+                        format == ExportFormat.GIF ->
+                            "OUTPUT  ${options.width} × ${options.height}  ·  10 fps"
+
+                        options.hasAudio ->
+                            "OUTPUT  ${options.width} × ${options.height}  ·  48 kHz AAC"
+
+                        else ->
+                            "OUTPUT  ${options.width} × ${options.height}  ·  VP9"
                     },
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     fontSize = 9.sp,

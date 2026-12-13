@@ -48,6 +48,7 @@ device, OS, clip and observed result in the PR.
 | Background export | started a 32 s export, pressed Home after 3 s; `dumpsys activity services` showed ExportService foreground with type `0x2000`; the 13.4 MB MP4 completed and probed at 32.04 s |
 | WebM capability | RMX3760: `video/x-vp8` and `video/x-vp9` encoder creation both returned NAME_NOT_FOUND; the export dialog disables WEBM and MP4 export still works |
 | Export cancel | started a 720p MP4 export, tapped CANCEL in the banner at 7%; status showed **Export cancelled**, the service stopped, and the destination stayed 0 bytes |
+| GIF export | 12 s project → 854×480 GIF, 10 fps, 120 frames, 1.79 MB; `ffprobe` reports gif/10 fps and no LZW errors; frame at 3 s shows video plus burnt-in subtitle |
 
 ## Procedure
 

@@ -57,6 +57,8 @@ public:
         int kind);
 
     bool renderFrame(int64_t timeUs, int64_t presentationTimeNs);
+    /** GIF/offscreen capture renders as fast as the decoder allows. */
+    void setPacingEnabled(bool enabled) { pacingEnabled_ = enabled; }
     bool setSubtitlePixels(const uint8_t* pixels, int width, int height);
     void clearSubtitle();
     void close();
@@ -105,6 +107,7 @@ private:
     GLuint subtitleTexture_ = 0;
     bool hasSubtitle_ = false;
     bool paceStarted_ = false;
+    bool pacingEnabled_ = true;
     std::chrono::steady_clock::time_point paceStart_{};
 };
 

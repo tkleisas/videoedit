@@ -1,6 +1,6 @@
 # Architecture
 
-Status: **0.15 in development**. The Compose shell, timeline model, jog
+Status: **0.16 in development**. The Compose shell, timeline model, jog
 interaction, native EGL/GLES preview, persistence, SAF import, trim, render
 plans, hardware decode, audio mixdown, transitions, PiP/overlay and MP4 export
 are in place and verified on physical phones and tablets. HDR, WebM/GIF and the
@@ -211,6 +211,12 @@ later.
   Opus encoding is not wired yet. `ExportCapabilities` probes
   `MediaCodec.createEncoderByType("video/x-vp9")` and the export dialog disables
   WebM when the device has no encoder (the RMX3760 test phone does not).
+- **GIF:** `GifExporter` opens the same `ExportSession` against an
+  `ImageReader` RGBA surface instead of an encoder, disables real-time pacing,
+  reads each rendered frame, quantizes to a fixed 3-3-2 palette and streams it
+  through `GifEncoder` (GIF89a, 8-bit LZW, Netscape loop). Limits: 480 px short
+  side, 10 fps, 15 s, silent. `GifEncoder` is pure Kotlin and unit-tested with
+  a small GIF decoder plus a code-size-growth case.
 - **Transitions:** the compositor accepts up to two opacity-blended video
   layers. Preview binds two `VideoSource`s; export keeps a second decoder and
   promotes the incoming source at the cut so its SurfaceTexture is not
@@ -325,7 +331,8 @@ Without the secrets the build falls back to the debug key and prints a warning.
 | 0.12 | App-scoped export controller and media-processing foreground service (done) |
 | 0.13 | Stable release signing via GitHub secrets (done) |
 | 0.14 | WebM/VP9 container where an encoder exists, capability-gated (done) |
-| 0.15 | In-app and notification export cancellation (done); GIF, HDR, 1.0 polish |
+| 0.15 | In-app and notification export cancellation (done) |
+| 0.16 | GIF export through the native graph (done); HDR plan, 1.0 polish |
 | 1.0 | Performance, device matrix, HDR/10-bit plan, polish, Play release |
 
 ## Known risks

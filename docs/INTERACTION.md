@@ -153,8 +153,9 @@ Add a **Transform** inspector for the selected clip:
   export. Starting a second export while one is running is ignored.
 - Android 13+ asks for notification permission when the export dialog opens;
   denying it does not block the export itself.
-- The export dialog offers MP4 and, when the device exposes a VP9 encoder,
-  WebM. WebM is silent and disabled with an explanation when unsupported.
+- The export dialog offers MP4, GIF, and — when the device exposes a VP9
+  encoder — WebM. GIF is capped at 480 px/10 fps/15 s; WebM is silent. WebM is
+  disabled with an explanation when unsupported.
 - Cancel is available from the progress notification and the status banner.
   Cancelling stops the render loop, tears down the encoder, removes the temp
   file, and stops the foreground service. The empty destination document is

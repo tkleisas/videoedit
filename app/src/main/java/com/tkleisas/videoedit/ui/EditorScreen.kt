@@ -224,7 +224,7 @@ fun EditorScreen(
     ) { }
 
     val exportPicker = rememberLauncherForActivityResult(
-        ActivityResultContracts.CreateDocument("video/*"),
+        ActivityResultContracts.CreateDocument("*/*"),
     ) { destination ->
         if (destination != null && !exporting) {
             val options = pendingExportOptions

@@ -16,6 +16,7 @@ enum class ExportFormat(
 ) {
     MP4("MP4", "mp4", "", true),
     WEBM("WEBM", "webm", "video/x-vp9", false),
+    GIF("GIF", "gif", "", false),
 }
 
 enum class ExportAspect(val label: String, val ratio: Float?) {
@@ -48,15 +49,20 @@ data class ExportOptions(
             format: ExportFormat = ExportFormat.MP4,
         ): ExportOptions {
             val aspect = exportAspect.ratio ?: project.canvas.aspectRatio
-            val even = { value: Int -> (value and 1.inv()).coerceAtLeast(2) }
+            val targetShortSide = if (format == ExportFormat.GIF) {
+                shortSide.coerceAtMost(480)
+            } else {
+                shortSide
+            }
+            val even = { value: Int -> (((value + 1) / 2) * 2).coerceAtLeast(2) }
             val width: Int
             val height: Int
             if (aspect >= 1f) {
-                height = even(shortSide)
-                width = even((shortSide * aspect).roundToInt())
+                height = even(targetShortSide)
+                width = even((targetShortSide * aspect).roundToInt())
             } else {
-                width = even(shortSide)
-                height = even((shortSide / aspect).roundToInt())
+                width = even(targetShortSide)
+                height = even((targetShortSide / aspect).roundToInt())
             }
             return ExportOptions(width, height, codec, format)
         }
