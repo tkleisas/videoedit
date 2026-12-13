@@ -40,7 +40,7 @@ There are two distinct operations, intentionally kept separate:
 - One undo snapshot per move.
 - This is implemented today (`reorderClipBy`).
 
-### Free frame nudge (gaps)
+### Free frame nudge, gaps (implemented for MOVE jog mode)
 
 - Trigger: **MOVE jog mode** ring rotation, and later arrow keys / a nudge pad.
 - The clip's `start` moves by frames; gaps before/after are preserved.
@@ -57,7 +57,7 @@ There are two distinct operations, intentionally kept separate:
 This means the ring has two movement semantics depending on context:
 **MOVE mode = free frames; header arrows = magnetic slots.**
 
-## 3. Jog rate modifiers
+## 3. Jog rate modifiers (implemented; unit-tested)
 
 Three hold-to-boost buttons sit under the jog: **×10**, **×100**, **×1000**.
 
@@ -75,7 +75,7 @@ Three hold-to-boost buttons sit under the jog: **×10**, **×100**, **×1000**.
   fast spins.
 - All results are clamped to the timeline/parameter bounds.
 
-## 4. Timeline zoom
+## 4. Timeline zoom (implemented with −/+, pinch and ZOOM mode)
 
 Zoom already exists in state (`zoom`, 1×–12×) and the `ZOOM` jog mode. It needs
 visible, direct controls:
@@ -89,7 +89,7 @@ visible, direct controls:
 - The ZOOM jog mode remains for hardware-like operation.
 - Ruler step and clip labels adapt to the visible duration.
 
-## 5. Clip transforms
+## 5. Clip transforms (next)
 
 Add a **Transform** inspector for the selected clip:
 
