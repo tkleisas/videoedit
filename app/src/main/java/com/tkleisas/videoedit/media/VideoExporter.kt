@@ -85,15 +85,18 @@ class VideoExporter(private val context: Context) {
         if (exportFormat == ExportFormat.WEBM && !ExportCapabilities.supportsVp9) {
             error("WebM VP9 encoding is not available on this device")
         }
+        require(project.tracks.none { track -> track.clips.any { it.media.isHdr } }) {
+            "HDR clips need tone mapping before export; convert them to SDR first"
+        }
         val width = (options?.width ?: project.canvas.width) and 1.inv()
         val height = (options?.height ?: project.canvas.height) and 1.inv()
         val videoMime = options?.videoMime ?: MediaFormat.MIMETYPE_VIDEO_AVC
         require(width > 0 && height > 0) { "Invalid canvas size" }
 
-        val fps = project.fps
-        val fpsInt = (fps.num.toDouble() / fps.den).roundToInt().coerceAtLeast(1)
+        val outputFps = options?.fps ?: project.fps
+        val fpsInt = (outputFps.num.toDouble() / outputFps.den).roundToInt().coerceAtLeast(1)
         val durationUs = project.duration().value
-        val frameCount = ExportPlan.frameCount(durationUs, fps)
+        val frameCount = ExportPlan.frameCount(durationUs, outputFps)
         require(frameCount > 0) { "Timeline is empty" }
 
         val exportClips = buildList {
@@ -317,7 +320,7 @@ class VideoExporter(private val context: Context) {
 
             for (frame in 0 until frameCount) {
                 coroutineContext.ensureActive()
-                val timeUs = ExportPlan.timeUsForFrame(frame, fps)
+                val timeUs = ExportPlan.timeUsForFrame(frame, outputFps)
                 val activeSubtitle = SubtitlePlan.activeAt(subtitleCues, timeUs)
                 if (activeSubtitle?.id != activeSubtitleId) {
                     activeSubtitleId = activeSubtitle?.id
@@ -332,7 +335,7 @@ class VideoExporter(private val context: Context) {
                 check(
                     engine.renderFrame(
                         timeUs = timeUs,
-                        presentationTimeNs = ExportPlan.presentationTimeNs(frame, fps),
+                        presentationTimeNs = ExportPlan.presentationTimeNs(frame, outputFps),
                     ),
                 ) { "Renderer failed at frame $frame" }
                 drain(endOfStream = false)

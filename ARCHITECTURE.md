@@ -1,6 +1,6 @@
 # Architecture
 
-Status: **0.18 in development**. The Compose shell, timeline model, jog
+Status: **0.19 in development**. The Compose shell, timeline model, jog
 interaction, native EGL/GLES preview, persistence, SAF import, trim, render
 plans, hardware decode, audio mixdown, transitions, PiP/overlay and MP4 export
 are in place and verified on physical phones and tablets. HDR, WebM/GIF and the
@@ -206,6 +206,11 @@ later.
   deletes its temp file in `finally`. Export is real-time paced to avoid
   encoder-surface BufferQueue drops; backpressure pacing is next. Progress is
   reported as rendered frames / total frames.
+- **Frame rate:** export can resample to project, 24, 25 or 30 fps.
+  `ExportPlan` drives output PTS; `VideoSource::renderFrameAt` reuses the
+  current texture when the target is already covered, which avoids waiting for
+  a new source frame when output fps exceeds source fps. 60 fps is not exposed
+  because the encoder input surface drops frames above 30 on the test phone.
 - **Containers:** MP4 carries H.264/HEVC video plus AAC-LC audio. WebM uses
   `MediaMuxer`'s WebM output and VP9 video; it is silent in this build because
   Opus encoding is not wired yet. `ExportCapabilities` probes
@@ -244,8 +249,10 @@ later.
 - **HDR/10-bit:** the importer reads `KEY_COLOR_TRANSFER` and
   `KEY_COLOR_STANDARD`; PQ, HLG or BT.2020 tags the `MediaRef` as HDR, shows a
   one-time import warning and an **HDR** timeline label. Preview and export are
-  SDR, so highlights may clip until a tone-mapping pass lands; full HDR export
-  and 10-bit normalization remain later milestones.
+  SDR, so highlights may clip until a tone-mapping pass lands. HDR clips are
+  rejected by the export path with a clear message instead of risking a decoder
+  hang (the RMX3760 HEVC Main10 decoder did not deliver frames for a PQ clip);
+  tone mapping and 10-bit normalization remain later milestones.
 - **Proxies:** Media3 Transformer generates a 720p H.264/AAC proxy after
   importing a source whose long side exceeds 1280 px. The proxy path is stored
   on `MediaRef.proxyUri`; preview prefers it, export always reads the original.
@@ -337,7 +344,8 @@ Without the secrets the build falls back to the debug key and prints a warning.
 | 0.15 | In-app and notification export cancellation (done) |
 | 0.16 | GIF export through the native graph (done) |
 | 0.17 | HDR source detection and SDR warning (done) |
-| 0.18 | Adaptive launcher icon and preview safe-area guides (done); tone mapping, performance/device matrix, 1.0 |
+| 0.18 | Adaptive launcher icon and preview safe-area guides (done) |
+| 0.19 | Export fps presets (project/24/25/30) with texture reuse (done); tone mapping, performance/device matrix, 1.0 |
 | 1.0 | Performance, device matrix, HDR/10-bit plan, polish, Play release |
 
 ## Known risks

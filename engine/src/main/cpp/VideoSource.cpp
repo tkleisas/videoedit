@@ -266,6 +266,13 @@ bool VideoSource::feedInput() {
 bool VideoSource::renderFrameAt(int64_t targetUs) {
     if (codec_ == nullptr || surfaceTexture_ == nullptr) return false;
     if (hasFrame_ && targetUs == lastTargetUs_) return true;
+    // Higher output fps than the source: the current texture is already the
+    // frame at/after this target, so reuse it instead of waiting for the next
+    // source frame. Only move forward; backward seeks still use the seek path.
+    if (hasFrame_ && targetUs > lastTargetUs_ && targetUs <= lastRenderedUs_) {
+        lastTargetUs_ = targetUs;
+        return true;
+    }
 
     const SeekDecision decision = decideSeek(targetUs, lastRenderedUs_);
     if (decision.seek && !seekTo(decision.prerollUs)) {

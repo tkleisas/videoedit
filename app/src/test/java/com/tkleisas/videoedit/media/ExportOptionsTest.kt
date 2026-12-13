@@ -1,6 +1,7 @@
 package com.tkleisas.videoedit.media
 
 import com.tkleisas.videoedit.domain.CanvasSpec
+import com.tkleisas.videoedit.domain.Fps
 import com.tkleisas.videoedit.domain.Project
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -91,6 +92,19 @@ class ExportOptionsTest {
         )
         assertEquals("video/hevc", options.videoMime)
         assertTrue(options.hasAudio)
+    }
+
+    @Test
+    fun frame_rate_override_is_preserved() {
+        val options = ExportOptions.forProject(
+            project(CanvasSpec.Landscape1080p),
+            shortSide = 720,
+            codec = ExportCodec.H264,
+            fps = Fps(24, 1),
+        )
+        val fps = options.fps!!
+        assertEquals(24, fps.num)
+        assertEquals(1, fps.den)
     }
 
     @Test

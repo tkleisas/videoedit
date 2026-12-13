@@ -1,5 +1,6 @@
 package com.tkleisas.videoedit.media
 
+import com.tkleisas.videoedit.domain.Fps
 import com.tkleisas.videoedit.domain.Project
 import kotlin.math.roundToInt
 
@@ -33,6 +34,8 @@ data class ExportOptions(
     val height: Int,
     val codec: ExportCodec,
     val format: ExportFormat = ExportFormat.MP4,
+    /** Null keeps the project/timeline fps. */
+    val fps: Fps? = null,
 ) {
     /** MP4 follows the codec picker; WebM always uses VP9. */
     val videoMime: String
@@ -47,6 +50,7 @@ data class ExportOptions(
             codec: ExportCodec,
             exportAspect: ExportAspect = ExportAspect.PROJECT,
             format: ExportFormat = ExportFormat.MP4,
+            fps: Fps? = null,
         ): ExportOptions {
             val aspect = exportAspect.ratio ?: project.canvas.aspectRatio
             val targetShortSide = if (format == ExportFormat.GIF) {
@@ -64,7 +68,7 @@ data class ExportOptions(
                 width = even(targetShortSide)
                 height = even((targetShortSide / aspect).roundToInt())
             }
-            return ExportOptions(width, height, codec, format)
+            return ExportOptions(width, height, codec, format, fps)
         }
     }
 }

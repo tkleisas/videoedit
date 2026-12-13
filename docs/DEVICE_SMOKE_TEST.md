@@ -50,7 +50,9 @@ device, OS, clip and observed result in the PR.
 | Export cancel | started a 720p MP4 export, tapped CANCEL in the banner at 7%; status showed **Export cancelled**, the service stopped, and the destination stayed 0 bytes |
 | GIF export | 12 s project → 854×480 GIF, 10 fps, 120 frames, 1.79 MB; `ffprobe` reports gif/10 fps and no LZW errors; frame at 3 s shows video plus burnt-in subtitle |
 | HDR detection | generated 1280×720 HEVC Main10 PQ/BT.2020 clip; imported clip JSON has `isHdr=true` and the timeline shows the **HDR** label |
+| HDR export guard | exporting the PQ clip fails immediately with **HDR clips need tone mapping before export**; preview could not decode the Main10 clip on this phone |
 | Branding/guides | adaptive icon shows the teal jog ring/amber play mark; Settings → Safe-area guides draws the 90% teal rectangle over the preview |
+| Export fps | selected 24 fps on a 30 fps timeline: 1280×720, `avg_frame_rate=24/1`, 288 frames, 12.05 s |
 
 ## Procedure
 
@@ -95,7 +97,8 @@ device, OS, clip and observed result in the PR.
 ## Known gaps
 
 - Export/preview are silent; audio playback and AAC muxing are next.
-- Export is real-time paced to avoid encoder-surface frame drops.
+- Export is real-time paced to avoid encoder-surface frame drops; 60 fps
+  output is not offered because it exceeds that budget on the test phone.
 - HDR/10-bit and VFR sources are not normalized yet.
 - V2 overlay is hidden while a V1 transition owns both decoders.
 - Reordering ignores/drops transitions attached to the moved clip.

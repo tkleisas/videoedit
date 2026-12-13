@@ -72,7 +72,7 @@ Rules:
   decoder rotation, target/preroll selection, coalesced source commands.
 - `ExportPlanTest`: frame count, NTSC timestamps, tail coverage.
 - `ExportOptionsTest`: 1080p/720p and 16:9/9:16/1:1/4:5 dimensions, MP4 codec
-  MIME/audio, WebM VP9/silent selection, and the GIF 480 px cap.
+  MIME/audio, WebM VP9/silent selection, the GIF 480 px cap, and fps override.
 - `GifEncoderTest`: GIF89a header/palette/loop, a mini GIF reader with LZW
   decoding for known pixels and frame count, one-pixel frames, and a 96×96
   frame that forces LZW code-size growth (the case that broke ffmpeg/Pillow

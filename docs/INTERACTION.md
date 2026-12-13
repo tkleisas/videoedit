@@ -156,6 +156,8 @@ Add a **Transform** inspector for the selected clip:
 - The export dialog offers MP4, GIF, and — when the device exposes a VP9
   encoder — WebM. GIF is capped at 480 px/10 fps/15 s; WebM is silent. WebM is
   disabled with an explanation when unsupported.
+- MP4/WebM frame-rate presets are project, 24, 25 or 30 fps. 60 fps is omitted
+  because the encoder surface drops frames on the test phone.
 - Cancel is available from the progress notification and the status banner.
   Cancelling stops the render loop, tears down the encoder, removes the temp
   file, and stops the foreground service. The empty destination document is

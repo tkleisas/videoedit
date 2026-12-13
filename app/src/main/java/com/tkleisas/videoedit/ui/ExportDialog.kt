@@ -22,6 +22,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.tkleisas.videoedit.domain.Fps
 import com.tkleisas.videoedit.domain.Project
 import com.tkleisas.videoedit.media.ExportAspect
 import com.tkleisas.videoedit.media.ExportCapabilities
@@ -39,8 +40,9 @@ fun ExportDialog(
     var codec by remember { mutableStateOf(ExportCodec.H264) }
     var aspect by remember { mutableStateOf(ExportAspect.PROJECT) }
     var format by remember { mutableStateOf(ExportFormat.MP4) }
+    var fps by remember { mutableStateOf<Fps?>(null) }
     val webmSupported = remember { ExportCapabilities.supportsVp9 }
-    val options = ExportOptions.forProject(project, shortSide, codec, aspect, format)
+    val options = ExportOptions.forProject(project, shortSide, codec, aspect, format, fps)
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -155,6 +157,38 @@ fun ExportDialog(
                                 selected = codec == candidate,
                                 onClick = { codec = candidate },
                                 label = { Text(candidate.label, fontSize = 8.sp) },
+                            )
+                        }
+                    }
+                }
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    text = "FRAME RATE",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontSize = 9.sp,
+                    letterSpacing = 1.2.sp,
+                    fontFamily = FontFamily.Monospace,
+                )
+                if (format == ExportFormat.GIF) {
+                    Text(
+                        text = "10 fps (fixed for GIF)",
+                        color = MaterialTheme.colorScheme.onSurface,
+                        fontSize = 9.sp,
+                        fontFamily = FontFamily.Monospace,
+                    )
+                } else {
+                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        val choices = listOf(
+                            "PROJECT" to null,
+                            "24" to Fps(24, 1),
+                            "25" to Fps(25, 1),
+                            "30" to Fps(30, 1),
+                        )
+                        choices.forEach { (label, candidate) ->
+                            FilterChip(
+                                selected = fps == candidate,
+                                onClick = { fps = candidate },
+                                label = { Text(label, fontSize = 8.sp) },
                             )
                         }
                     }
