@@ -147,20 +147,20 @@ class RenderPlanTest {
     @Test
     fun audio_gain_includes_volume_and_fades() {
         val project = project()
-        assertEquals(0f, RenderPlanBuilder.at(project, 0L).audioLayers.single().gain, 0.0001f)
+        assertEquals(0f, RenderPlanBuilder.at(project, 0L).audioLayers.first { it.clipId == "music" }.gain, 0.0001f)
         assertEquals(
             0.4f,
-            RenderPlanBuilder.at(project, Micros.ofSeconds(1.0).value).audioLayers.single().gain,
+            RenderPlanBuilder.at(project, Micros.ofSeconds(1.0).value).audioLayers.first { it.clipId == "music" }.gain,
             0.0001f,
         )
         assertEquals(
             0.8f,
-            RenderPlanBuilder.at(project, Micros.ofSeconds(6.0).value).audioLayers.single().gain,
+            RenderPlanBuilder.at(project, Micros.ofSeconds(6.0).value).audioLayers.first { it.clipId == "music" }.gain,
             0.0001f,
         )
         assertEquals(
             0.4f,
-            RenderPlanBuilder.at(project, Micros.ofSeconds(11.0).value).audioLayers.single().gain,
+            RenderPlanBuilder.at(project, Micros.ofSeconds(11.0).value).audioLayers.first { it.clipId == "music" }.gain,
             0.0001f,
         )
     }

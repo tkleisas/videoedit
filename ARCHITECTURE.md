@@ -101,7 +101,13 @@ frontend or a second consumer appears.
   active cue to an ARGB bitmap, uploads it as a GL texture and composites it
   with premultiplied alpha over the encoder frame.
 - Audio imports append to the audio track with a waveform and fades. Preview
-  audio mixing and AAC export are the next milestone.
+  audio uses one MediaPlayer per active render-plan audio layer (video audio +
+  music), mixed by the OS.
+- Export audio is a Kotlin mixdown: each audio-track clip and embedded video
+  audio is decoded to 48 kHz stereo, mixed with volume/fades, written as WAV,
+  encoded AAC-LC, and muxed with the video track. The mixdown is capped at
+  10 minutes until the streaming path lands. Clip speed != 1 is not pitch/time
+  stretched yet.
 - **Time:** `Micros` is an inline value class. `Fps` is rational. Frame starts
   are converted with exact rational math, rounded up to the next microsecond so
   a frame never starts inside the previous one. UI stepping uses frame indices,
@@ -273,7 +279,7 @@ to the debug key and the workflow prints a warning.
 | 0.1 | Scaffold, model, jog, timeline, native EGL test pattern, CI/CD, tests |
 | 0.2 | Import + metadata, persistence, trim gestures, render plan, native decode/scrub (verified on device) |
 | 0.3 | Clip reorder, audio/SRT import, subtitle editor+burn-in, video-only export, settings, zoom, frame nudge, rate modifiers, transforms (done); audio playback/mix, proxies, transitions next |
-| 0.4 | Audio track, waveform, gain/fades, AAC mux, A/V sync |
+| 0.4 | Audio track, waveform, preview layers, mixdown + AAC mux (done; A/V drift correction next) |
 | 0.5 | Transitions and overlay/PiP, transform inspector |
 | 0.6 | Subtitle import/edit/burn-in, export presets (9:16, 1:1, 4:5) |
 | 1.0 | Performance, device matrix, HDR/10-bit plan, polish, Play release |

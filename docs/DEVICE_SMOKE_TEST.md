@@ -30,6 +30,8 @@ device, OS, clip and observed result in the PR.
 | Free nudge | MOVE jog mode moved the last clip +1 frame and showed **Moved +1f** |
 | Transform | set scale 150%, rotation 86°, Y −70%; preview rotated/offset immediately |
 | Transform export | 18 s 540-frame H.264 export; frame at 14 s shows the same rotated/scaled video |
+| Audio preview | MediaPlayer layer created/prepared; started at the mapped source time |
+| Audio export | MP4 has H.264 1920×1080/30 plus AAC 48 kHz stereo; mean -25.9 dB, max -16.2 dB |
 
 ## Procedure
 

@@ -44,7 +44,9 @@ Landscape / tablet
   audio presence).
 - Music clips on A1 with waveform; subtitle cues on S1 with a live preview
   overlay, an in-app subtitle editor (add/edit text, timing, style) and SRT
-  burn-in during export. Audio playback is next.
+  burn-in during export. Preview audio uses OS-mixed MediaPlayer layers.
+- Export is H.264 video plus AAC-LC 48 kHz stereo. Audio mixdown includes music
+  and embedded video audio with volume/fades (10-minute mixdown cap for now).
 - Pure `RenderPlanBuilder` resolving clips, source time, fades, transitions
   and subtitles for a frame; the native renderer resolves the active layer and
   seeks its decoder to the mapped source time.
@@ -55,7 +57,7 @@ Landscape / tablet
   frame-by-frame clip nudges that preserve gaps.
 - Per-clip transform inspector (scale 25–400%, rotation with ±90° snaps,
   normalized X/Y), applied by the native GL renderer in preview and export.
-- 124 JVM tests including seeded property tests, native host time/seek/export/
+- 127 JVM tests including seeded property tests, native host time/seek/export/
   transform tests, CI and tag-driven releases. Device verification:
   [docs/DEVICE_SMOKE_TEST.md](docs/DEVICE_SMOKE_TEST.md).
 

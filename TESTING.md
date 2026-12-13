@@ -54,6 +54,7 @@ Rules:
 - `JogMathTest`: rate multipliers, fine-mode override and velocity curves.
 - `TransformMathTest`/`layer_transform_test`: domain clamps, rotation snaps,
   aspect-correct native NDC matrix.
+- `AudioFadeTest`: volume/fade envelope shared by the audio mixdown.
 - `SrtParserTest`: standard/BOM/CRLF/dot-ms SRT, multiline text, malformed
   blocks, ordering.
 - `SubtitleOpsTest`/`SubtitlePlanTest`: cue add/update/delete/sorting and

@@ -9,6 +9,10 @@ import android.media.MediaMuxer
 import android.net.Uri
 import android.os.ParcelFileDescriptor
 import android.view.Surface
+import android.util.Log
+import com.tkleisas.videoedit.audio.AacEncoder
+import com.tkleisas.videoedit.audio.AudioMixdown
+import com.tkleisas.videoedit.audio.EncodedAudio
 import com.tkleisas.videoedit.domain.Clip
 import com.tkleisas.videoedit.domain.ExportPlan
 import com.tkleisas.videoedit.domain.Project
@@ -21,14 +25,16 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.nio.ByteBuffer
 import java.util.UUID
 import kotlin.coroutines.coroutineContext
 import kotlin.math.roundToInt
 
 /**
- * Video-only MP4 export (H.264 + no audio yet). The frame schedule is
- * [ExportPlan]; native owns decode and GL compositing into the encoder input
- * surface; MediaMuxer owns the container.
+ * MP4 export: native GL renders video into a MediaCodec encoder surface and
+ * Kotlin mixes/encodes AAC audio. The frame schedule is [ExportPlan];
+ * MediaMuxer owns the container. Audio mixdown is limited to 10 minutes in
+ * this build.
  *
  * The whole render loop runs on one IO thread with no suspension points after
  * the EGL context is created.
@@ -85,13 +91,39 @@ class VideoExporter(private val context: Context) {
 
         val prepared = mutableListOf<PreparedClip>()
         val temp = File(context.cacheDir, "export-${UUID.randomUUID()}.mp4")
+        val audioWav = File(context.cacheDir, "mix-${UUID.randomUUID()}.wav")
         var codec: MediaCodec? = null
         var inputSurface: Surface? = null
         var muxer: MediaMuxer? = null
         var muxerStarted = false
         var renderer: ExportEngine? = null
+        var encodedAudio: EncodedAudio? = null
 
         try {
+            val audioSources = project.tracks.any { track ->
+                when (track.kind) {
+                    TrackKind.AUDIO -> !track.muted && track.clips.any {
+                        it.media.uri.startsWith("content://") || it.media.uri.startsWith("file://")
+                    }
+
+                    TrackKind.VIDEO -> !track.hidden && track.clips.any {
+                        it.media.hasAudio &&
+                            (it.media.uri.startsWith("content://") ||
+                                it.media.uri.startsWith("file://"))
+                    }
+
+                    TrackKind.SUBTITLE -> false
+                }
+            }
+            if (audioSources) {
+                encodedAudio = runCatching {
+                    AudioMixdown(context).render(project, audioWav).getOrThrow()
+                    AacEncoder().encode(audioWav)
+                }.onFailure { error ->
+                    Log.w(TAG, "audio mixdown failed: ${error.message}")
+                }.getOrNull()
+            }
+
             val opener = MediaFdOpener(context)
             for (clip in exportClips.sortedBy { it.start.value }) {
                 val opened = opener.open(Uri.parse(clip.media.uri))
@@ -180,8 +212,27 @@ class VideoExporter(private val context: Context) {
                         outIndex == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED -> {
                             check(!muxerStarted) { "Muxer format changed twice" }
                             trackIndex = activeMuxer.addTrack(encoder.outputFormat)
+                            val audioTrack = encodedAudio?.let {
+                                activeMuxer.addTrack(it.format)
+                            } ?: -1
                             activeMuxer.start()
                             muxerStarted = true
+                            if (encodedAudio != null && audioTrack >= 0) {
+                                val sampleInfo = MediaCodec.BufferInfo()
+                                for (sample in encodedAudio.samples) {
+                                    sampleInfo.set(
+                                        0,
+                                        sample.bytes.size,
+                                        sample.presentationTimeUs,
+                                        sample.flags,
+                                    )
+                                    activeMuxer.writeSampleData(
+                                        audioTrack,
+                                        ByteBuffer.wrap(sample.bytes),
+                                        sampleInfo,
+                                    )
+                                }
+                            }
                         }
 
                         outIndex >= 0 -> {
@@ -271,7 +322,12 @@ class VideoExporter(private val context: Context) {
                 runCatching { preparedClip.surfaceTexture.release() }
             }
             temp.delete()
+            audioWav.delete()
         }
+    }
+
+    private companion object {
+        const val TAG = "VideoEditExporter"
     }
 
     private fun bitrateFor(width: Int, height: Int): Int =

@@ -104,6 +104,7 @@ class EditorState(
         get() = subtitleTrack?.cues.orEmpty()
 
     fun seekTo(us: Long) {
+        playing = false
         playheadUs = us.coerceIn(0L, durationUs)
     }
 

@@ -84,11 +84,19 @@ object RenderPlanBuilder {
                         val to = track.clips.first { it.id == transition.toClipId }
                         videoLayers += from.toLayer(track, trackIndex, time, 1f - transition.progress)
                         videoLayers += to.toLayer(track, trackIndex, time, transition.progress)
+                        from.toAudioLayer(track, trackIndex, time, 1f - transition.progress)
+                            ?.let(audioLayers::add)
+                        to.toAudioLayer(track, trackIndex, time, transition.progress)
+                            ?.let(audioLayers::add)
                         activeTransition = transition
                     } else {
                         track.clips
                             .filter { time >= it.start.value && time < it.end.value }
-                            .forEach { videoLayers += it.toLayer(track, trackIndex, time, 1f) }
+                            .forEach { clip ->
+                                videoLayers += clip.toLayer(track, trackIndex, time, 1f)
+                                clip.toAudioLayer(track, trackIndex, time, 1f)
+                                    ?.let(audioLayers::add)
+                            }
                     }
                 }
 
@@ -161,6 +169,23 @@ object RenderPlanBuilder {
             )
         }
         return null
+    }
+
+    private fun Clip.toAudioLayer(
+        track: Track,
+        trackIndex: Int,
+        timeUs: Long,
+        opacity: Float,
+    ): AudioLayer? {
+        if (!media.hasAudio) return null
+        return AudioLayer(
+            clipId = id,
+            trackId = track.id,
+            trackIndex = trackIndex,
+            media = media,
+            sourceUs = sourceUs(this, timeUs).coerceIn(sourceIn.value, sourceOut.value - 1),
+            gain = volume * fadeGain(this, timeUs) * opacity,
+        )
     }
 
     private fun Clip.toLayer(

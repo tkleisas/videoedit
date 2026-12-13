@@ -41,6 +41,7 @@ import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import com.tkleisas.videoedit.audio.PreviewAudioEngine
 import com.tkleisas.videoedit.domain.ProjectStore
 import com.tkleisas.videoedit.domain.RenderPlanBuilder
 import com.tkleisas.videoedit.domain.SrtParser
@@ -66,6 +67,7 @@ fun EditorScreen(
 ) {
     val engine = remember { PreviewEngine() }
     val context = LocalContext.current
+    val audioEngine = remember { PreviewAudioEngine(context) }
     val view = LocalView.current
     val activity = context as? Activity
     val importer = remember(context) { AndroidMediaImporter(context) }
@@ -93,8 +95,11 @@ fun EditorScreen(
         onDispose { view.keepScreenOn = false }
     }
 
-    DisposableEffect(engine) {
-        onDispose { engine.release() }
+    DisposableEffect(engine, audioEngine) {
+        onDispose {
+            audioEngine.release()
+            engine.release()
+        }
     }
 
     LaunchedEffect(state.project) {
@@ -186,7 +191,7 @@ fun EditorScreen(
                 result.fold(
                     onSuccess = {
                         state.report(
-                            "Exported ${destination.lastPathSegment ?: "video"} (video only)",
+                            "Exported ${destination.lastPathSegment ?: "video"} (H.264 + AAC)",
                         )
                     },
                     onFailure = { error ->
@@ -260,6 +265,24 @@ fun EditorScreen(
             translateX = transform.translateX,
             translateY = transform.translateY,
         )
+    }
+
+    val audioLayerIds = renderPlan.audioLayers.map { it.clipId }
+    LaunchedEffect(audioLayerIds, state.playing) {
+        audioEngine.sync(
+            layers = renderPlan.audioLayers,
+            playing = state.playing,
+            forceSeek = true,
+        )
+    }
+    LaunchedEffect(state.playheadUs, state.playing) {
+        if (!state.playing) {
+            audioEngine.sync(
+                layers = renderPlan.audioLayers,
+                playing = false,
+                forceSeek = true,
+            )
+        }
     }
 
     LaunchedEffect(state.playing) {
