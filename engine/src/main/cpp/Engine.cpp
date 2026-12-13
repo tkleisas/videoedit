@@ -202,6 +202,12 @@ void Engine::setVideoOpacityB(float opacity) {
     wakeRenderThread();
 }
 
+void Engine::setVideoEffectB(int kind, float progress) {
+    videoEffectB_.store(kind);
+    videoEffectProgressB_.store(std::fmin(std::fmax(progress, 0.f), 1.f));
+    wakeRenderThread();
+}
+
 void Engine::releasePendingVideoBLocked() {
     if (!pendingVideoB_.has_value()) return;
     PendingVideo& pending = *pendingVideoB_;
@@ -440,6 +446,8 @@ void Engine::loop() {
                             videoTranslateYB_.load(),
                         },
                         videoOpacityB_.load(),
+                        videoEffectB_.load(),
+                        videoEffectProgressB_.load(),
                     };
                 }
                 compositor_.renderLayers(

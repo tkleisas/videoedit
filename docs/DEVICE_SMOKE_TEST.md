@@ -37,6 +37,7 @@ device, OS, clip and observed result in the PR.
 | Export preset | 720p HEVC + AAC: 1280×720, 30 fps, 48 kHz stereo, 24.04 s |
 | Proxy | 1080p import generated a 4.3 MB 1280×720 H.264/AAC proxy; preview decoder ran at 1280×720 |
 | Dip transition | replaced the cut transition with DIP BLACK; preview is black at 18.0 s |
+| Wipe transition | WIPE LEFT at 18.0 s shows a hard vertical boundary: incoming on the left, outgoing on the right |
 | Mobile canvas | 9:16 720p export produced 720×1280 H.264/AAC, 32.04 s |
 
 ## Procedure

@@ -270,6 +270,10 @@ fun EditorScreen(
                 listOf(0f, 2f * transition.progress - 1f)
             }
 
+            com.tkleisas.videoedit.domain.TransitionKind.WIPE_LEFT,
+            com.tkleisas.videoedit.domain.TransitionKind.WIPE_RIGHT,
+            -> listOf(1f, 1f)
+
             else -> listOf(1f, transition.progress)
         }
     } else {
@@ -285,8 +289,15 @@ fun EditorScreen(
         previewLayers.map { it.sourceUs },
         previewLayers.map { it.transform },
         opacities,
+        transition?.kind,
+        transition?.progress,
     ) {
         videoBinder.update(engine, previewLayers, opacities)
+        if (transition != null && previewLayers.size > 1) {
+            engine.setVideoEffectB(transition.kind.ordinal, transition.progress)
+        } else {
+            engine.setVideoEffectB(0, 0f)
+        }
     }
 
     val audioLayerIds = renderPlan.audioLayers.map { it.clipId }

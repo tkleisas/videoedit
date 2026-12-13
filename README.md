@@ -52,8 +52,8 @@ Landscape / tablet
   **TR** action. Wipe/slide shaders are still mapped to crossfade.
 - Export presets: 1080p/720p, H.264 or HEVC, 16:9/9:16/1:1/4:5 output
   canvas, AAC audio. Project content is letterboxed into the chosen canvas.
-- Crossfade and dip-to-black transitions with 0.3/0.5/1.0 s duration picker;
-  wipe/slide shaders remain mapped to crossfade.
+- Crossfade, dip-to-black and wipe-left/right transitions with a
+  0.3/0.5/1.0 s duration picker; slide remains mapped to crossfade.
 - Background 720p editing proxies for >1280 px sources via Media3 Transformer;
   preview prefers the proxy cache, export always reads originals.
 - Pure `RenderPlanBuilder` resolving clips, source time, fades, transitions

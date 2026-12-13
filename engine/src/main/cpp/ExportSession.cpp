@@ -232,7 +232,9 @@ bool ExportSession::renderFrame(int64_t timeUs, int64_t presentationTimeNs) {
                 static_cast<float>(transition->endUs - transition->startUs);
             float fromOpacity = 1.f;
             float toOpacity = progress;
-            // TransitionKind: CROSSFADE=0, DIP_TO_BLACK=1, DIP_TO_WHITE=2.
+            int effect = 0;
+            // TransitionKind: CROSSFADE=0, DIP_TO_BLACK=1, DIP_TO_WHITE=2,
+            // WIPE_LEFT=3, WIPE_RIGHT=4.
             if (transition->kind == 1 || transition->kind == 2) {
                 if (progress < 0.5f) {
                     fromOpacity = 1.f - 2.f * progress;
@@ -241,6 +243,10 @@ bool ExportSession::renderFrame(int64_t timeUs, int64_t presentationTimeNs) {
                     fromOpacity = 0.f;
                     toOpacity = 2.f * progress - 1.f;
                 }
+            } else if (transition->kind == 3 || transition->kind == 4) {
+                fromOpacity = 1.f;
+                toOpacity = 1.f;
+                effect = transition->kind;
             }
             if (renderSource(
                     transition->fromIndex,
@@ -254,6 +260,8 @@ bool ExportSession::renderFrame(int64_t timeUs, int64_t presentationTimeNs) {
                     timeUs,
                     toOpacity,
                     &layers[layerCount])) {
+                layers[layerCount].effect = effect;
+                layers[layerCount].effectProgress = progress;
                 layerCount++;
             }
         }

@@ -57,7 +57,8 @@ Rules:
 - `AudioFadeTest`: volume/fade envelope shared by the audio mixdown.
 - `RenderPlanTest`: two-layer transition plan/progress and audio-layer inclusion.
 - Device transition verification: two decoders active in preview; exported
-  frame at the cut is a 50/50 blend of both source patterns.
+  frame at the cut is a 50/50 blend of both source patterns; wipe shows a hard
+  vertical boundary; dip is black at the midpoint.
 - `SrtParserTest`: standard/BOM/CRLF/dot-ms SRT, multiline text, malformed
   blocks, ordering.
 - `SubtitleOpsTest`/`SubtitlePlanTest`: cue add/update/delete/sorting and

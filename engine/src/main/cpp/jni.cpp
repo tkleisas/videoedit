@@ -333,6 +333,18 @@ Java_com_tkleisas_videoedit_engine_NativeBridge_nativeSetVideoOpacityB(
 }
 
 extern "C" JNIEXPORT void JNICALL
+Java_com_tkleisas_videoedit_engine_NativeBridge_nativeSetVideoEffectB(
+    JNIEnv*,
+    jclass,
+    jlong handle,
+    jint kind,
+    jfloat progress
+) {
+    ve::Engine* engine = engineFrom(handle);
+    if (engine != nullptr) engine->setVideoEffectB(kind, progress);
+}
+
+extern "C" JNIEXPORT void JNICALL
 Java_com_tkleisas_videoedit_engine_NativeBridge_nativeClearVideoSource(
     JNIEnv*,
     jclass,

@@ -89,10 +89,14 @@ in vec2 vUv;
 uniform samplerExternalOES uTexture;
 uniform mat4 uTransform;
 uniform float uOpacity;
+uniform int uEffect;
+uniform float uEffectProgress;
 out vec4 outColor;
 
 void main() {
     vec2 uv = (uTransform * vec4(vUv, 0.0, 1.0)).xy;
+    if (uEffect == 3 && uv.x > uEffectProgress) discard;
+    if (uEffect == 4 && uv.x < 1.0 - uEffectProgress) discard;
     vec3 rgb = texture(uTexture, uv).rgb;
     outColor = vec4(rgb, uOpacity);
 }
@@ -200,6 +204,8 @@ bool GlCompositor::init() {
             uTexture_ = glGetUniformLocation(videoProgram_, "uTexture");
             uTransform_ = glGetUniformLocation(videoProgram_, "uTransform");
             uOpacity_ = glGetUniformLocation(videoProgram_, "uOpacity");
+            uEffect_ = glGetUniformLocation(videoProgram_, "uEffect");
+            uEffectProgress_ = glGetUniformLocation(videoProgram_, "uEffectProgress");
             uVideoVertexTransform_ = glGetUniformLocation(videoProgram_, "uVertexTransform");
         }
     }
@@ -319,6 +325,10 @@ void GlCompositor::renderLayers(
             glBindTexture(GL_TEXTURE_EXTERNAL_OES, layer.texture);
             glUniform1i(uTexture_, 0);
             glUniform1f(uOpacity_, std::fmin(std::fmax(layer.opacity, 0.0f), 1.0f));
+            glUniform1i(uEffect_, layer.effect);
+            glUniform1f(
+                uEffectProgress_,
+                std::fmin(std::fmax(layer.effectProgress, 0.0f), 1.0f));
             if (layer.textureTransform != nullptr) {
                 glUniformMatrix4fv(uTransform_, 1, GL_FALSE, layer.textureTransform);
             }

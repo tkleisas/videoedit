@@ -12,6 +12,9 @@ struct CompositeLayer {
     float sourceAspect = 16.f / 9.f;
     LayerTransform transform;
     float opacity = 1.f;
+    // 0 none, 3 wipe-left, 4 wipe-right (TransitionKind ordinals).
+    int effect = 0;
+    float effectProgress = 0.f;
 };
 
 /**
@@ -67,6 +70,8 @@ private:
     GLint uTexture_ = -1;
     GLint uTransform_ = -1;
     GLint uOpacity_ = -1;
+    GLint uEffect_ = -1;
+    GLint uEffectProgress_ = -1;
     GLint uSubtitleTexture_ = -1;
     GLint uPatternVertexTransform_ = -1;
     GLint uVideoVertexTransform_ = -1;

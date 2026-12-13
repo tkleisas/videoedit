@@ -81,6 +81,18 @@ fun TransitionDialog(
                         label = { Text("DIP BLACK", fontSize = 8.sp) },
                     )
                 }
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    FilterChip(
+                        selected = kind == TransitionKind.WIPE_LEFT,
+                        onClick = { kind = TransitionKind.WIPE_LEFT },
+                        label = { Text("WIPE LEFT", fontSize = 8.sp) },
+                    )
+                    FilterChip(
+                        selected = kind == TransitionKind.WIPE_RIGHT,
+                        onClick = { kind = TransitionKind.WIPE_RIGHT },
+                        label = { Text("WIPE RIGHT", fontSize = 8.sp) },
+                    )
+                }
                 Spacer(Modifier.height(6.dp))
                 Text(
                     text = "DURATION",

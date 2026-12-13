@@ -61,6 +61,8 @@ internal object NativeBridge {
 
     @JvmStatic external fun nativeSetVideoOpacityB(handle: Long, opacity: Float)
 
+    @JvmStatic external fun nativeSetVideoEffectB(handle: Long, kind: Int, progress: Float)
+
     @JvmStatic external fun nativeSetVideoTransform(
         handle: Long,
         scale: Float,
@@ -329,6 +331,10 @@ class PreviewEngine {
 
     fun setVideoOpacityB(opacity: Float) = synchronized(lock) {
         if (handle != 0L) NativeBridge.nativeSetVideoOpacityB(handle, opacity)
+    }
+
+    fun setVideoEffectB(kind: Int, progress: Float) = synchronized(lock) {
+        if (handle != 0L) NativeBridge.nativeSetVideoEffectB(handle, kind, progress)
     }
 
     fun setVideoTransform(

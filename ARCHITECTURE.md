@@ -196,9 +196,9 @@ later.
 - **Transitions:** the compositor accepts up to two opacity-blended video
   layers. Preview binds two `VideoSource`s; export keeps a second decoder and
   promotes the incoming source at the cut so its SurfaceTexture is not
-  reattached. Crossfade and dip-to-black are wired; dip-to-white currently
-  renders as black, and wipe/slide render as crossfade until dedicated shaders
-  land. Transition kind and duration are selected in the TR dialog.
+  reattached. Crossfade, dip-to-black and wipe-left/right are wired; dip-to-white
+  renders as black and slide remains a crossfade until its transform pass
+  lands. Transition kind and duration are selected in the TR dialog.
 
 ## Media access and gotchas
 
