@@ -59,7 +59,8 @@ Rules:
   transform propagation, audio-layer inclusion and duration extension.
 - Device transition verification: two decoders active in preview; exported
   frame at the cut is a 50/50 blend of both source patterns; wipe shows a hard
-  vertical boundary; dip is black at the midpoint.
+  vertical boundary; dip is black or white at the midpoint; slide places the
+  incoming source on the leading half in preview and export.
 - `SrtParserTest`: standard/BOM/CRLF/dot-ms SRT, multiline text, malformed
   blocks, ordering.
 - `SubtitleOpsTest`/`SubtitlePlanTest`: cue add/update/delete/sorting and

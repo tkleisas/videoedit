@@ -208,6 +208,11 @@ void Engine::setVideoEffectB(int kind, float progress) {
     wakeRenderThread();
 }
 
+void Engine::setWhiteBackground(bool white) {
+    whiteBackground_.store(white);
+    wakeRenderThread();
+}
+
 void Engine::releasePendingVideoBLocked() {
     if (!pendingVideoB_.has_value()) return;
     PendingVideo& pending = *pendingVideoB_;
@@ -458,7 +463,8 @@ void Engine::loop() {
                     playing_.load(),
                     layers,
                     layerCount,
-                    true
+                    true,
+                    whiteBackground_.load()
                 );
                 egl_.swapBuffers();
                 if (!loggedFirstFrame_) {

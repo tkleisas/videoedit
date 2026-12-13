@@ -1,6 +1,6 @@
 # Architecture
 
-Status: **0.9 in development**. The Compose shell, timeline model, jog
+Status: **0.10 in development**. The Compose shell, timeline model, jog
 interaction, native EGL/GLES preview, persistence, SAF import, trim, render
 plans, hardware decode, audio mixdown, transitions, PiP/overlay and MP4 export
 are in place and verified on physical phones and tablets. HDR, WebM/GIF and the
@@ -201,11 +201,13 @@ later.
 - **Transitions:** the compositor accepts up to two opacity-blended video
   layers. Preview binds two `VideoSource`s; export keeps a second decoder and
   promotes the incoming source at the cut so its SurfaceTexture is not
-  reattached. Crossfade, dip-to-black and wipe-left/right are wired; dip-to-white
-  renders as black and slide remains a crossfade until its transform pass
-  lands. Transition kind and duration are selected in the TR dialog. Outside a
-  transition the same two decoders render V1 + V2 overlay; an active transition
-  temporarily owns both layers, so V2 is hidden for its duration.
+  reattached. Crossfade, dip-to-black/white, wipe-left/right and
+  slide-left/right are wired. Dips clear to the requested colour; wipes discard
+  on a moving vertical boundary; slides offset the incoming layer's source UVs
+  with a transparent region outside the source. Transition kind and duration
+  are selected in the TR dialog. Outside a transition the same two decoders
+  render V1 + V2 overlay; an active transition temporarily owns both layers, so
+  V2 is hidden for its duration.
 
 ## Media access and gotchas
 
@@ -299,7 +301,7 @@ to the debug key and the workflow prints a warning.
 | 0.4 | Audio track, waveform, preview layers, mixdown + AAC mux (done; A/V drift correction next) |
 | 0.5 | Crossfade transitions, overlay/PiP (done), wipe/slide shaders |
 | 0.7 | Export canvas presets, dip-to-black, exported aspect presets, wipes (done); PiP/overlays (done), slide, WebM/GIF, HDR |
-| 0.9 | PiP/overlay track in preview and export, V2 timeline lane (done); slide/dip-white, WebM/GIF, HDR, stable signing |
+| 0.10 | PiP/overlay track and V2 lane, slide transitions, dip-to-white (done); WebM/GIF, HDR, stable signing |
 | 1.0 | Performance, device matrix, HDR/10-bit plan, polish, Play release |
 
 ## Known risks

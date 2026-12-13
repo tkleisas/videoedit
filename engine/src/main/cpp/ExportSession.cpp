@@ -245,7 +245,8 @@ bool ExportSession::renderFrame(int64_t timeUs, int64_t presentationTimeNs) {
                     fromOpacity = 0.f;
                     toOpacity = 2.f * progress - 1.f;
                 }
-            } else if (transition->kind == 3 || transition->kind == 4) {
+            } else if (transition->kind == 3 || transition->kind == 4 ||
+                       transition->kind == 5 || transition->kind == 6) {
                 fromOpacity = 1.f;
                 toOpacity = 1.f;
                 effect = transition->kind;
@@ -326,7 +327,8 @@ bool ExportSession::renderFrame(int64_t timeUs, int64_t presentationTimeNs) {
             false,
             layers,
             layerCount,
-            false);
+            false,
+            transition != nullptr && transition->kind == 2);
     } else {
         drawBlack();
     }

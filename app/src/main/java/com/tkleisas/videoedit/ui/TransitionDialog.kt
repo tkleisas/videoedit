@@ -1,14 +1,20 @@
 package com.tkleisas.videoedit.ui
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -29,6 +35,7 @@ fun TransitionDialog(
     onDismiss: () -> Unit,
 ) {
     var kind by remember { mutableStateOf(TransitionKind.CROSSFADE) }
+    var kindMenuOpen by remember { mutableStateOf(false) }
     var durationUs by remember { mutableLongStateOf(500_000L) }
     val trackId = state.selectedTrackId
     val clipId = state.selectedClipId
@@ -37,7 +44,8 @@ fun TransitionDialog(
     val index = ordered.indexOfFirst { it.id == clipId }
     val from = ordered.getOrNull(index)
     val to = ordered.getOrNull(index + 1)
-    val valid = from != null && to != null && from.end == to.start
+    val onMainTrack = track != null && track.id == state.videoTrack?.id
+    val valid = onMainTrack && from != null && to != null && from.end == to.start
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -51,12 +59,12 @@ fun TransitionDialog(
             )
         },
         text = {
-            Column {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
                 Text(
-                    text = if (valid) {
-                        "${from.media.displayName}  →  ${to.media.displayName}"
-                    } else {
-                        "Select a clip that touches its next clip"
+                    text = when {
+                        !onMainTrack -> "Select a clip on the main video track"
+                        valid -> "${from.media.displayName}  →  ${to.media.displayName}"
+                        else -> "Select a clip that touches its next clip"
                     },
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     fontSize = 10.sp,
@@ -69,29 +77,37 @@ fun TransitionDialog(
                     fontSize = 9.sp,
                     fontFamily = FontFamily.Monospace,
                 )
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    FilterChip(
-                        selected = kind == TransitionKind.CROSSFADE,
-                        onClick = { kind = TransitionKind.CROSSFADE },
-                        label = { Text("CROSSFADE", fontSize = 8.sp) },
-                    )
-                    FilterChip(
-                        selected = kind == TransitionKind.DIP_TO_BLACK,
-                        onClick = { kind = TransitionKind.DIP_TO_BLACK },
-                        label = { Text("DIP BLACK", fontSize = 8.sp) },
-                    )
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    FilterChip(
-                        selected = kind == TransitionKind.WIPE_LEFT,
-                        onClick = { kind = TransitionKind.WIPE_LEFT },
-                        label = { Text("WIPE LEFT", fontSize = 8.sp) },
-                    )
-                    FilterChip(
-                        selected = kind == TransitionKind.WIPE_RIGHT,
-                        onClick = { kind = TransitionKind.WIPE_RIGHT },
-                        label = { Text("WIPE RIGHT", fontSize = 8.sp) },
-                    )
+                Box {
+                    OutlinedButton(
+                        onClick = { kindMenuOpen = true },
+                        modifier = Modifier.height(30.dp),
+                    ) {
+                        Text(
+                            text = "${kind.name.replace('_', ' ')}  ▾",
+                            fontSize = 9.sp,
+                            fontFamily = FontFamily.Monospace,
+                        )
+                    }
+                    DropdownMenu(
+                        expanded = kindMenuOpen,
+                        onDismissRequest = { kindMenuOpen = false },
+                    ) {
+                        TransitionKind.entries.forEach { option ->
+                            DropdownMenuItem(
+                                text = {
+                                    Text(
+                                        option.name.replace('_', ' '),
+                                        fontSize = 10.sp,
+                                        fontFamily = FontFamily.Monospace,
+                                    )
+                                },
+                                onClick = {
+                                    kind = option
+                                    kindMenuOpen = false
+                                },
+                            )
+                        }
+                    }
                 }
                 Spacer(Modifier.height(6.dp))
                 Text(

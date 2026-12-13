@@ -281,6 +281,8 @@ fun EditorScreen(
 
             com.tkleisas.videoedit.domain.TransitionKind.WIPE_LEFT,
             com.tkleisas.videoedit.domain.TransitionKind.WIPE_RIGHT,
+            com.tkleisas.videoedit.domain.TransitionKind.SLIDE_LEFT,
+            com.tkleisas.videoedit.domain.TransitionKind.SLIDE_RIGHT,
             -> listOf(1f, 1f)
 
             else -> listOf(1f, transition.progress)
@@ -307,6 +309,9 @@ fun EditorScreen(
         } else {
             engine.setVideoEffectB(0, 0f)
         }
+        engine.setWhiteBackground(
+            transition?.kind == com.tkleisas.videoedit.domain.TransitionKind.DIP_TO_WHITE,
+        )
     }
 
     val audioLayerIds = renderPlan.audioLayers.map { it.clipId }

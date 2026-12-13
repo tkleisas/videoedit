@@ -347,6 +347,17 @@ Java_com_tkleisas_videoedit_engine_NativeBridge_nativeSetVideoEffectB(
 }
 
 extern "C" JNIEXPORT void JNICALL
+Java_com_tkleisas_videoedit_engine_NativeBridge_nativeSetWhiteBackground(
+    JNIEnv*,
+    jclass,
+    jlong handle,
+    jboolean white
+) {
+    ve::Engine* engine = engineFrom(handle);
+    if (engine != nullptr) engine->setWhiteBackground(white == JNI_TRUE);
+}
+
+extern "C" JNIEXPORT void JNICALL
 Java_com_tkleisas_videoedit_engine_NativeBridge_nativeClearVideoSource(
     JNIEnv*,
     jclass,

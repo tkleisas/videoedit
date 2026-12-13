@@ -12,7 +12,8 @@ struct CompositeLayer {
     float sourceAspect = 16.f / 9.f;
     LayerTransform transform;
     float opacity = 1.f;
-    // 0 none, 3 wipe-left, 4 wipe-right (TransitionKind ordinals).
+    // 0 none, 3 wipe-left, 4 wipe-right, 5 slide-left, 6 slide-right
+    // (TransitionKind ordinals).
     int effect = 0;
     float effectProgress = 0.f;
 };
@@ -54,7 +55,8 @@ public:
         bool playing,
         const CompositeLayer* layers,
         int layerCount,
-        bool showPattern);
+        bool showPattern,
+        bool whiteBackground = false);
 
     /** Composite a full-canvas RGBA subtitle texture with alpha blending. */
     void renderSubtitle(int width, int height, float projectAspect, GLuint texture);

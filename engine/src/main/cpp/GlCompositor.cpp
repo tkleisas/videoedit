@@ -97,6 +97,16 @@ void main() {
     vec2 uv = (uTransform * vec4(vUv, 0.0, 1.0)).xy;
     if (uEffect == 3 && uv.x > uEffectProgress) discard;
     if (uEffect == 4 && uv.x < 1.0 - uEffectProgress) discard;
+    // Slides move the incoming layer across the canvas; the outgoing layer
+    // stays underneath. Sampling outside the source is transparent.
+    if (uEffect == 5) {
+        uv.x -= 1.0 - uEffectProgress;
+        if (uv.x > 1.0 || uv.x < 0.0) discard;
+    }
+    if (uEffect == 6) {
+        uv.x += 1.0 - uEffectProgress;
+        if (uv.x > 1.0 || uv.x < 0.0) discard;
+    }
     vec3 rgb = texture(uTexture, uv).rgb;
     outColor = vec4(rgb, uOpacity);
 }
@@ -281,13 +291,18 @@ void GlCompositor::renderLayers(
     bool playing,
     const CompositeLayer* layers,
     int layerCount,
-    bool showPattern
+    bool showPattern,
+    bool whiteBackground
 ) {
     if (patternProgram_ == 0 || width <= 0 || height <= 0) return;
 
     glDisable(GL_BLEND);
     glDisable(GL_DEPTH_TEST);
-    glClearColor(0.0f, 0.0f, 0.0f, 1.0f);
+    if (whiteBackground) {
+        glClearColor(1.0f, 1.0f, 1.0f, 1.0f);
+    } else {
+        glClearColor(0.0f, 0.0f, 0.0f, 1.0f);
+    }
     glViewport(0, 0, width, height);
     glClear(GL_COLOR_BUFFER_BIT);
 

@@ -41,6 +41,9 @@ device, OS, clip and observed result in the PR.
 | Mobile canvas | 9:16 720p export produced 720×1280 H.264/AAC, 32.04 s |
 | PiP preview | RMX3760: imported a second clip to V2; preview shows it at 35% over the decoded V1 clip |
 | PiP export | 720p MP4 at 13 s shows the V1 colour bars with the V2 test pattern composited on top, lower-right |
+| Dip-to-white | preview at the midpoint is white with faint incoming/outgoing detail |
+| Slide preview | SLIDE LEFT at the cut shows the incoming clip on the right, outgoing on the left |
+| Slide export | 720p MP4 frame at 25.95 s shows the incoming test2 bars on the right with a clean seam |
 
 ## Procedure
 
