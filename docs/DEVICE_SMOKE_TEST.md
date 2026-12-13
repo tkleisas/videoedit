@@ -53,6 +53,7 @@ device, OS, clip and observed result in the PR.
 | HDR export guard | exporting the PQ clip fails immediately with **HDR clips need tone mapping before export**; preview could not decode the Main10 clip on this phone |
 | Branding/guides | adaptive icon shows the teal jog ring/amber play mark; Settings → Safe-area guides draws the 90% teal rectangle over the preview |
 | Export fps | selected 24 fps on a 30 fps timeline: 1280×720, `avg_frame_rate=24/1`, 288 frames, 12.05 s |
+| Release signing | v0.20.0 release installed over the previous version without uninstalling; versionCode 2,000,000; signer `CN=VideoEdit, OU=Release, O=tkleisas, C=GR` |
 
 ## Procedure
 

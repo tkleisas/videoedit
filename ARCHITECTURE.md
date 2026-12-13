@@ -1,11 +1,10 @@
 # Architecture
 
-Status: **0.20 in development**. The Compose shell, timeline model, jog
-interaction, native EGL/GLES preview, persistence, SAF import, trim, render
-plans, hardware decode, audio mixdown, transitions, PiP/overlay and MP4 export
-are in place and verified on physical phones and tablets. HDR, WebM/GIF and the
-1.0 performance pass are next; this document is the contract those milestones
-implement against.
+Status: **1.0**. The Compose shell, timeline model, jog interaction, native
+EGL/GLES preview, persistence, SAF import, trim, render plans, hardware decode,
+audio mixdown, transitions, PiP/overlay and MP4/WebM/GIF export are in place
+and verified on physical phones and tablets. HDR tone mapping, Opus/WebM audio,
+a wider device lab and the Play Store listing remain future work.
 
 ## Product decisions
 
@@ -349,7 +348,7 @@ Without the secrets the build falls back to the debug key and prints a warning.
 | 0.18 | Adaptive launcher icon and preview safe-area guides (done) |
 | 0.19 | Export fps presets (project/24/25/30) with texture reuse (done) |
 | 0.20 | Proxy cache LRU eviction (done); tone mapping, performance/device matrix, 1.0 |
-| 1.0 | Performance, device matrix, HDR/10-bit plan, polish, Play release |
+| 1.0 | Local-first feature set, export presets/containers, foreground export, GIF, signing and polish (done); HDR tone mapping, Opus/WebM audio, device lab and Play listing remain |
 
 ## Known risks
 

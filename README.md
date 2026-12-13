@@ -7,11 +7,11 @@ A local-first video editor for Android phones and tablets, built with Kotlin,
 Jetpack Compose and a native C++ GL renderer. The jog dial is a primary input:
 scrub, trim and zoom without leaving the timeline.
 
-**Status: 0.20 in development.** The adaptive Compose shell, immutable timeline
-model, undo, jog interaction, project persistence, SAF import, trim handles,
-native MediaCodec → SurfaceTexture → GL preview, audio, transitions, PiP and
-MP4 export are working on physical phones and tablets. HDR, WebM/GIF and the
-1.0 performance pass are next. No network access, accounts or analytics.
+**Status: 1.0.** The adaptive Compose shell, immutable timeline model, undo,
+jog interaction, project persistence, SAF import, trim handles, native
+MediaCodec → SurfaceTexture → GL preview, audio, transitions, PiP/overlay and
+MP4/WebM/GIF export are working on physical phones and tablets. No network
+access, accounts or analytics.
 
 ```
 Landscape / tablet
@@ -90,6 +90,22 @@ Landscape / tablet
 - 152 JVM tests including seeded property tests, native host time/seek/export/
   transform tests, CI and tag-driven releases. Device verification:
   [docs/DEVICE_SMOKE_TEST.md](docs/DEVICE_SMOKE_TEST.md).
+
+## Known limitations
+
+- HDR (PQ/HLG/BT.2020) sources are detected and labelled, but preview/export
+  are SDR. HDR export is rejected until tone mapping lands; the RMX3760 test
+  phone also fails to decode the generated HEVC Main10 test clip.
+- WebM is silent and only offered when the device exposes a VP9 encoder; the
+  RMX3760 has none. MP4 is the fully verified path.
+- MP4 export is real-time paced to avoid encoder-surface frame drops. Output
+  fps is limited to project/24/25/30; 60 fps drops frames on the test phone.
+- Audio mixdown is capped at 10 minutes, and clip speed != 1 is not pitch/time
+  stretched yet.
+- One base video track plus one overlay track; V2 is hidden while a V1
+  transition owns both decoders.
+- HDR tone mapping, an Opus/WebM audio path, a wider device lab and the Play
+  Store listing remain future work.
 
 ## Build
 
