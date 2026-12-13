@@ -188,10 +188,16 @@ later.
   Audio becomes the clock when the mixer lands; video follows audio PTS.
 - **Export:** Kotlin owns the MediaCodec H.264 encoder and MediaMuxer;
   `ExportSession` owns a private EGL context and renders `RenderGraph` frames
-  into the encoder input surface with EGL presentation timestamps. The current
-  build is video-only and real-time paced to avoid encoder-surface BufferQueue
-  drops; audio, foreground-service lifecycle and faster backpressure pacing are
-  next. Progress is reported as rendered frames / total frames.
+  into the encoder input surface with EGL presentation timestamps. Audio is
+  mixed/encoded in Kotlin and muxed as AAC. Export is real-time paced to avoid
+  encoder-surface BufferQueue drops; foreground-service lifecycle and faster
+  backpressure pacing are next. Progress is reported as rendered frames /
+  total frames.
+- **Transitions:** the compositor accepts up to two opacity-blended video
+  layers. Preview binds two `VideoSource`s; export keeps a second decoder and
+  promotes the incoming source at the cut so its SurfaceTexture is not
+  reattached. Crossfade is fully wired; wipe/slide currently render as
+  crossfade until dedicated shaders land.
 
 ## Media access and gotchas
 
@@ -280,7 +286,7 @@ to the debug key and the workflow prints a warning.
 | 0.2 | Import + metadata, persistence, trim gestures, render plan, native decode/scrub (verified on device) |
 | 0.3 | Clip reorder, audio/SRT import, subtitle editor+burn-in, video-only export, settings, zoom, frame nudge, rate modifiers, transforms (done); audio playback/mix, proxies, transitions next |
 | 0.4 | Audio track, waveform, preview layers, mixdown + AAC mux (done; A/V drift correction next) |
-| 0.5 | Transitions and overlay/PiP, transform inspector |
+| 0.5 | Crossfade transitions (done), overlay/PiP, wipe/slide shaders |
 | 0.6 | Subtitle import/edit/burn-in, export presets (9:16, 1:1, 4:5) |
 | 1.0 | Performance, device matrix, HDR/10-bit plan, polish, Play release |
 

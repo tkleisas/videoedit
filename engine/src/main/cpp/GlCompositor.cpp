@@ -88,11 +88,13 @@ precision mediump float;
 in vec2 vUv;
 uniform samplerExternalOES uTexture;
 uniform mat4 uTransform;
+uniform float uOpacity;
 out vec4 outColor;
 
 void main() {
     vec2 uv = (uTransform * vec4(vUv, 0.0, 1.0)).xy;
-    outColor = texture(uTexture, uv);
+    vec3 rgb = texture(uTexture, uv).rgb;
+    outColor = vec4(rgb, uOpacity);
 }
 )GLSL";
 
@@ -197,6 +199,7 @@ bool GlCompositor::init() {
         if (videoProgram_ != 0) {
             uTexture_ = glGetUniformLocation(videoProgram_, "uTexture");
             uTransform_ = glGetUniformLocation(videoProgram_, "uTransform");
+            uOpacity_ = glGetUniformLocation(videoProgram_, "uOpacity");
             uVideoVertexTransform_ = glGetUniformLocation(videoProgram_, "uVertexTransform");
         }
     }
@@ -246,6 +249,34 @@ void GlCompositor::render(
     bool hasVideo,
     const LayerTransform& layerTransform
 ) {
+    CompositeLayer layer{
+        videoTexture,
+        videoTransform,
+        videoAspect,
+        layerTransform,
+        1.f,
+    };
+    renderLayers(
+        width,
+        height,
+        playhead,
+        projectAspect,
+        playing,
+        hasVideo ? &layer : nullptr,
+        hasVideo ? 1 : 0,
+        true);
+}
+
+void GlCompositor::renderLayers(
+    int width,
+    int height,
+    float playhead,
+    float projectAspect,
+    bool playing,
+    const CompositeLayer* layers,
+    int layerCount,
+    bool showPattern
+) {
     if (patternProgram_ == 0 || width <= 0 || height <= 0) return;
 
     glDisable(GL_BLEND);
@@ -260,39 +291,51 @@ void GlCompositor::render(
     int ph = height;
     fitViewport(width, height, projectAspect, px, py, pw, ph);
 
-    if (hasVideo && videoProgram_ != 0 && videoTexture != 0) {
-        int vx = px;
-        int vy = py;
-        int vw = pw;
-        int vh = ph;
-        const float srcAspect = videoAspect > 0.01f ? videoAspect : projectAspect;
-        const float viewAspect = static_cast<float>(pw) / static_cast<float>(ph);
-        if (srcAspect > viewAspect) {
-            vh = static_cast<int>(static_cast<float>(pw) / srcAspect);
-            vy += (ph - vh) / 2;
-        } else {
-            vw = static_cast<int>(static_cast<float>(ph) * srcAspect);
-            vx += (pw - vw) / 2;
-        }
+    if (layers != nullptr && layerCount > 0 && videoProgram_ != 0) {
+        glEnable(GL_BLEND);
+        glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+        for (int i = 0; i < layerCount; ++i) {
+            const CompositeLayer& layer = layers[i];
+            if (layer.texture == 0) continue;
+            int vx = px;
+            int vy = py;
+            int vw = pw;
+            int vh = ph;
+            const float srcAspect = layer.sourceAspect > 0.01f
+                ? layer.sourceAspect
+                : projectAspect;
+            const float viewAspect = static_cast<float>(pw) / static_cast<float>(ph);
+            if (srcAspect > viewAspect) {
+                vh = static_cast<int>(static_cast<float>(pw) / srcAspect);
+                vy += (ph - vh) / 2;
+            } else {
+                vw = static_cast<int>(static_cast<float>(ph) * srcAspect);
+                vx += (pw - vw) / 2;
+            }
 
-        glViewport(vx, vy, vw, vh);
-        glUseProgram(videoProgram_);
-        glActiveTexture(GL_TEXTURE0);
-        glBindTexture(GL_TEXTURE_EXTERNAL_OES, videoTexture);
-        glUniform1i(uTexture_, 0);
-        if (videoTransform != nullptr) {
-            glUniformMatrix4fv(uTransform_, 1, GL_FALSE, videoTransform);
+            glViewport(vx, vy, vw, vh);
+            glUseProgram(videoProgram_);
+            glActiveTexture(GL_TEXTURE0);
+            glBindTexture(GL_TEXTURE_EXTERNAL_OES, layer.texture);
+            glUniform1i(uTexture_, 0);
+            glUniform1f(uOpacity_, std::fmin(std::fmax(layer.opacity, 0.0f), 1.0f));
+            if (layer.textureTransform != nullptr) {
+                glUniformMatrix4fv(uTransform_, 1, GL_FALSE, layer.textureTransform);
+            }
+            float layerMatrix[16]{};
+            buildLayerMatrix(layer.transform, projectAspect, layerMatrix);
+            glUniformMatrix4fv(uVideoVertexTransform_, 1, GL_FALSE, layerMatrix);
+            glBindVertexArray(vao_);
+            glDrawArrays(GL_TRIANGLES, 0, 3);
+            glBindVertexArray(0);
+            glBindTexture(GL_TEXTURE_EXTERNAL_OES, 0);
         }
-        float layerMatrix[16]{};
-        buildLayerMatrix(layerTransform, projectAspect, layerMatrix);
-        glUniformMatrix4fv(uVideoVertexTransform_, 1, GL_FALSE, layerMatrix);
-        glBindVertexArray(vao_);
-        glDrawArrays(GL_TRIANGLES, 0, 3);
-        glBindVertexArray(0);
-        glBindTexture(GL_TEXTURE_EXTERNAL_OES, 0);
         glUseProgram(0);
+        glDisable(GL_BLEND);
         return;
     }
+
+    if (!showPattern) return;
 
     glViewport(px, py, pw, ph);
     glUseProgram(patternProgram_);

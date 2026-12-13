@@ -42,6 +42,7 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import com.tkleisas.videoedit.audio.PreviewAudioEngine
+import com.tkleisas.videoedit.audio.PreviewVideoBinder
 import com.tkleisas.videoedit.domain.ProjectStore
 import com.tkleisas.videoedit.domain.RenderPlanBuilder
 import com.tkleisas.videoedit.domain.SrtParser
@@ -68,10 +69,10 @@ fun EditorScreen(
     val engine = remember { PreviewEngine() }
     val context = LocalContext.current
     val audioEngine = remember { PreviewAudioEngine(context) }
+    val videoBinder = remember(context) { PreviewVideoBinder(context) }
     val view = LocalView.current
     val activity = context as? Activity
     val importer = remember(context) { AndroidMediaImporter(context) }
-    val fdOpener = remember(context) { MediaFdOpener(context) }
     val scope = rememberCoroutineScope()
     var exporting by remember { mutableStateOf(false) }
     var subtitleEditorOpen by remember { mutableStateOf(false) }
@@ -95,8 +96,9 @@ fun EditorScreen(
         onDispose { view.keepScreenOn = false }
     }
 
-    DisposableEffect(engine, audioEngine) {
+    DisposableEffect(engine, audioEngine, videoBinder) {
         onDispose {
+            videoBinder.clear(engine)
             audioEngine.release()
             engine.release()
         }
@@ -217,54 +219,31 @@ fun EditorScreen(
 
     val renderPlan = RenderPlanBuilder.at(state.project, state.playheadUs)
     val activeVideo = renderPlan.videoLayers.lastOrNull()
+    val previewLayers = renderPlan.videoLayers.take(2)
     val activeVideoUri = activeVideo?.media?.uri
     val decodedVideoName = activeVideo?.media?.displayName?.takeIf {
         activeVideoUri?.startsWith("content://") == true ||
             activeVideoUri?.startsWith("file://") == true
     }
-
-    LaunchedEffect(activeVideo?.clipId, activeVideo?.media?.uri) {
-        val layer = activeVideo
-        if (layer == null) {
-            engine.clearVideoSource()
-            return@LaunchedEffect
-        }
-        val uri = layer.media.uri
-        if (!uri.startsWith("content://") && !uri.startsWith("file://")) {
-            engine.clearVideoSource()
-            return@LaunchedEffect
-        }
-
-        val opened = withContext(Dispatchers.IO + NonCancellable) {
-            fdOpener.open(Uri.parse(uri))
-        }
-        if (opened == null) {
-            engine.clearVideoSource()
-            state.report("Could not open ${layer.media.displayName}")
-            return@LaunchedEffect
-        }
-
-        engine.setVideoSource(
-            fd = opened.fd,
-            offset = opened.offset,
-            length = opened.length,
-            aspect = layer.media.displayAspectRatio,
-            sourceTimeUs = layer.sourceUs,
-        )
+    val layerKeys = previewLayers.map { it.clipId to it.media.uri }
+    val transition = renderPlan.activeTransition
+    val opacities = if (transition != null && previewLayers.size > 1) {
+        listOf(1f, transition.progress)
+    } else {
+        List(previewLayers.size) { 1f }
     }
 
-    LaunchedEffect(activeVideo?.sourceUs) {
-        activeVideo?.let { engine.setSourceTimeMicros(it.sourceUs) }
+    LaunchedEffect(layerKeys) {
+        withContext(NonCancellable) {
+            videoBinder.bind(engine, previewLayers)
+        }
     }
-
-    LaunchedEffect(activeVideo?.clipId, activeVideo?.transform) {
-        val transform = activeVideo?.transform ?: com.tkleisas.videoedit.domain.Transform()
-        engine.setVideoTransform(
-            scale = transform.scale,
-            rotationDegrees = transform.rotationDegrees,
-            translateX = transform.translateX,
-            translateY = transform.translateY,
-        )
+    LaunchedEffect(
+        previewLayers.map { it.sourceUs },
+        previewLayers.map { it.transform },
+        opacities,
+    ) {
+        videoBinder.update(engine, previewLayers, opacities)
     }
 
     val audioLayerIds = renderPlan.audioLayers.map { it.clipId }

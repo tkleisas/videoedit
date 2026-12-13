@@ -16,6 +16,8 @@ import com.tkleisas.videoedit.domain.SubtitleCue
 import com.tkleisas.videoedit.domain.SubtitleStyle
 import com.tkleisas.videoedit.domain.Track
 import com.tkleisas.videoedit.domain.Transform
+import com.tkleisas.videoedit.domain.Transition
+import com.tkleisas.videoedit.domain.TransitionKind
 import com.tkleisas.videoedit.domain.clamped
 import com.tkleisas.videoedit.domain.TrackKind
 import com.tkleisas.videoedit.domain.UndoStack
@@ -246,6 +248,47 @@ class EditorState(
 
     fun changeZoom(value: Float) {
         zoom = value.coerceIn(1f, 12f)
+    }
+
+    /** Add a 0.5 s crossfade between the selected clip and its adjacent next. */
+    fun addCrossfadeToNext() {
+        val trackId = selectedTrackId
+        val clipId = selectedClipId
+        if (trackId == null || clipId == null) {
+            status = "Select a clip to add a transition"
+            return
+        }
+        val track = project.track(trackId) ?: return
+        val ordered = track.clips.sortedBy { it.start.value }
+        val index = ordered.indexOfFirst { it.id == clipId }
+        if (index < 0 || index + 1 >= ordered.size) {
+            status = "Select a clip with an adjacent next clip"
+            return
+        }
+        val from = ordered[index]
+        val to = ordered[index + 1]
+        if (from.end != to.start) {
+            status = "Clips must touch to add a transition"
+            return
+        }
+        if (project.transitions.any { it.fromClipId == from.id && it.toClipId == to.id }) {
+            status = "Transition already exists"
+            return
+        }
+        val durationUs = minOf(500_000L, from.duration.value / 2, to.duration.value / 2)
+        if (durationUs < 100_000L) {
+            status = "Clips are too short for a transition"
+            return
+        }
+        val transition = Transition(
+            id = UUID.randomUUID().toString(),
+            fromClipId = from.id,
+            toClipId = to.id,
+            kind = TransitionKind.CROSSFADE,
+            duration = Micros(durationUs),
+        )
+        edit { it.copy(transitions = it.transitions + transition) }
+        status = "Crossfade added (0.5s)"
     }
 
     fun updateSelectedTransform(transform: Transform) {

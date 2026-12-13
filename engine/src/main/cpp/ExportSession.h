@@ -48,6 +48,8 @@ public:
         float aspect,
         const LayerTransform& transform);
 
+    bool addTransition(int fromIndex, int toIndex, int64_t startUs, int64_t endUs);
+
     bool renderFrame(int64_t timeUs, int64_t presentationTimeNs);
     bool setSubtitlePixels(const uint8_t* pixels, int width, int height);
     void clearSubtitle();
@@ -64,7 +66,16 @@ private:
         LayerTransform transform;
     };
 
-    bool activateClip(int index);
+    struct ExportTransition {
+        int fromIndex = -1;
+        int toIndex = -1;
+        int64_t startUs = 0;
+        int64_t endUs = 0;
+    };
+
+    bool activateClip(int index, bool secondLayer);
+    void promoteSecondLayer();
+    bool renderSource(int index, int64_t timeUs, float opacity, CompositeLayer* out);
     void drawBlack();
     void releaseClips();
 
@@ -77,8 +88,12 @@ private:
     float projectAspect_ = 16.f / 9.f;
     int64_t durationUs_ = 1;
     std::vector<ExportClip> clips_;
-    std::unique_ptr<VideoSource> source_;
-    int activeClip_ = -1;
+    std::vector<ExportTransition> transitions_;
+    std::unique_ptr<VideoSource> sourceA_;
+    std::unique_ptr<VideoSource> sourceB_;
+    int activeClipA_ = -1;
+    int activeClipB_ = -1;
+    bool inTransition_ = false;
     GLuint subtitleTexture_ = 0;
     bool hasSubtitle_ = false;
     bool paceStarted_ = false;

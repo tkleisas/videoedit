@@ -86,38 +86,91 @@ bool ExportSession::addClip(
     return true;
 }
 
-bool ExportSession::activateClip(int index) {
-    if (index < 0 || index >= static_cast<int>(clips_.size())) return false;
-    if (activeClip_ == index && source_ != nullptr) return true;
+bool ExportSession::addTransition(
+    int fromIndex,
+    int toIndex,
+    int64_t startUs,
+    int64_t endUs
+) {
+    if (fromIndex < 0 || toIndex < 0 ||
+        fromIndex >= static_cast<int>(clips_.size()) ||
+        toIndex >= static_cast<int>(clips_.size()) ||
+        endUs <= startUs) {
+        return false;
+    }
+    transitions_.push_back(ExportTransition{fromIndex, toIndex, startUs, endUs});
+    return true;
+}
 
-    source_.reset();
-    activeClip_ = index;
+bool ExportSession::activateClip(int index, bool secondLayer) {
+    if (index < 0 || index >= static_cast<int>(clips_.size())) return false;
+    std::unique_ptr<VideoSource>& source = secondLayer ? sourceB_ : sourceA_;
+    int& active = secondLayer ? activeClipB_ : activeClipA_;
+    if (active == index && source != nullptr) return true;
+
+    source.reset();
+    active = index;
     ExportClip& clip = clips_[static_cast<size_t>(index)];
     if (clip.fd < 0 || clip.surfaceTexture == nullptr) {
-        activeClip_ = -1;
+        active = -1;
         return false;
     }
 
     const int dupFd = dup(clip.fd);
     if (dupFd < 0) {
-        activeClip_ = -1;
+        active = -1;
         return false;
     }
     ASurfaceTexture* surfaceTexture = clip.surfaceTexture;
     clip.surfaceTexture = nullptr;
 
-    auto source = std::make_unique<VideoSource>();
-    if (!source->open(
+    auto next = std::make_unique<VideoSource>();
+    if (!next->open(
             dupFd,
             clip.fdOffset,
             clip.fdLength,
             surfaceTexture,
             clip.aspect)) {
-        source_.reset();
-        activeClip_ = -1;
+        source.reset();
+        active = -1;
         return false;
     }
-    source_ = std::move(source);
+    source = std::move(next);
+    return true;
+}
+
+void ExportSession::promoteSecondLayer() {
+    if (sourceB_ == nullptr) return;
+    sourceA_ = std::move(sourceB_);
+    activeClipA_ = activeClipB_;
+    activeClipB_ = -1;
+}
+
+bool ExportSession::renderSource(
+    int index,
+    int64_t timeUs,
+    float opacity,
+    CompositeLayer* out
+) {
+    std::unique_ptr<VideoSource>& source =
+        index == activeClipA_ ? sourceA_ : sourceB_;
+    if (source == nullptr) return false;
+    const ExportClip& clip = clips_[static_cast<size_t>(index)];
+    const int64_t sourceUs = sourceUsAt(clip.timing, timeUs);
+    if (source->renderFrameAt(sourceUs)) {
+        for (int attempt = 0; attempt < kTexturePollAttempts; ++attempt) {
+            if (source->updateTexture()) break;
+            std::this_thread::sleep_for(kTexturePollInterval);
+        }
+    }
+    if (!source->hasFrame()) return false;
+    *out = CompositeLayer{
+        source->texture(),
+        source->transform(),
+        source->aspect(),
+        clip.transform,
+        opacity,
+    };
     return true;
 }
 
@@ -131,61 +184,99 @@ void ExportSession::drawBlack() {
 bool ExportSession::renderFrame(int64_t timeUs, int64_t presentationTimeNs) {
     if (!open_ || !egl_.makeCurrent()) return false;
 
-    int active = -1;
-    for (int i = 0; i < static_cast<int>(clips_.size()); ++i) {
-        if (clipActiveAt(clips_[static_cast<size_t>(i)].timing, timeUs)) {
-            active = i;
+    const ExportTransition* transition = nullptr;
+    for (const auto& candidate : transitions_) {
+        if (timeUs >= candidate.startUs && timeUs < candidate.endUs) {
+            transition = &candidate;
             break;
         }
     }
 
-    if (active < 0) {
-        if (source_ != nullptr) {
-            source_.reset();
-            activeClip_ = -1;
-        }
-        drawBlack();
-    } else {
-        if (active != activeClip_) {
-            if (!activateClip(active)) {
+    CompositeLayer layers[2];
+    int layerCount = 0;
+    const float playhead = static_cast<float>(timeUs) /
+        static_cast<float>(durationUs_);
+
+    if (transition != nullptr) {
+        if (!inTransition_ ||
+            activeClipA_ != transition->fromIndex ||
+            activeClipB_ != transition->toIndex) {
+            if (activeClipA_ != transition->fromIndex) {
+                sourceA_.reset();
+                activeClipA_ = -1;
+            }
+            if (!activateClip(transition->fromIndex, false)) {
                 drawBlack();
                 egl_.setPresentationTime(presentationTimeNs);
-                return egl_.swapBuffers();
+                egl_.swapBuffers();
+                return true;
+            }
+            if (activeClipB_ != transition->toIndex) {
+                sourceB_.reset();
+                activeClipB_ = -1;
+            }
+            if (!activateClip(transition->toIndex, true)) {
+                // Fall back to the outgoing clip alone.
+                if (renderSource(transition->fromIndex, timeUs, 1.f, &layers[layerCount])) {
+                    layerCount++;
+                }
+                inTransition_ = false;
+            } else {
+                inTransition_ = true;
             }
         }
 
-        bool rendered = false;
-        if (source_ != nullptr) {
-            const ExportClip& clip = clips_[static_cast<size_t>(active)];
-            const int64_t sourceUs = sourceUsAt(clip.timing, timeUs);
-            if (source_->renderFrameAt(sourceUs)) {
-                for (int attempt = 0; attempt < kTexturePollAttempts; ++attempt) {
-                    if (source_->updateTexture()) {
-                        rendered = source_->hasFrame();
-                        break;
-                    }
-                    std::this_thread::sleep_for(kTexturePollInterval);
+        if (inTransition_) {
+            const float progress = static_cast<float>(timeUs - transition->startUs) /
+                static_cast<float>(transition->endUs - transition->startUs);
+            if (renderSource(transition->fromIndex, timeUs, 1.f, &layers[layerCount])) {
+                layerCount++;
+            }
+            if (renderSource(transition->toIndex, timeUs, progress, &layers[layerCount])) {
+                layerCount++;
+            }
+        }
+    } else {
+        if (inTransition_) {
+            promoteSecondLayer();
+            inTransition_ = false;
+        }
+
+        int active = -1;
+        for (int i = 0; i < static_cast<int>(clips_.size()); ++i) {
+            if (clipActiveAt(clips_[static_cast<size_t>(i)].timing, timeUs)) {
+                active = i;
+                break;
+            }
+        }
+        if (active >= 0) {
+            if (active != activeClipA_ || sourceA_ == nullptr) {
+                if (sourceB_ != nullptr) {
+                    sourceB_.reset();
+                    activeClipB_ = -1;
                 }
+                sourceA_.reset();
+                activeClipA_ = -1;
+                activateClip(active, false);
             }
-            if (rendered) {
-                const float playhead = static_cast<float>(timeUs) /
-                    static_cast<float>(durationUs_);
-                compositor_.render(
-                    width_,
-                    height_,
-                    playhead,
-                    projectAspect_,
-                    false,
-                    source_->texture(),
-                    source_->transform(),
-                    source_->aspect(),
-                    true,
-                    clip.transform);
+            if (renderSource(active, timeUs, 1.f, &layers[layerCount])) {
+                layerCount++;
             }
         }
-        if (!rendered) {
-            drawBlack();
-        }
+    }
+
+    if (layerCount > 0) {
+        compositor_.renderLayers(
+            width_,
+            height_,
+            playhead,
+            projectAspect_,
+            false,
+            layers,
+            layerCount,
+            false);
+    } else {
+        drawBlack();
     }
 
     if (hasSubtitle_) {
@@ -263,8 +354,12 @@ void ExportSession::close() {
     if (open_) {
         egl_.makeCurrent();
     }
-    source_.reset();
-    activeClip_ = -1;
+    sourceA_.reset();
+    sourceB_.reset();
+    activeClipA_ = -1;
+    activeClipB_ = -1;
+    inTransition_ = false;
+    transitions_.clear();
     releaseClips();
     if (subtitleTexture_ != 0) {
         glDeleteTextures(1, &subtitleTexture_);

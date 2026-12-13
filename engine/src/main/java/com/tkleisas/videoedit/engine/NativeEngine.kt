@@ -33,7 +33,33 @@ internal object NativeBridge {
 
     @JvmStatic external fun nativeClearVideoSource(handle: Long)
 
+    @JvmStatic external fun nativeSetVideoSourceB(
+        handle: Long,
+        fd: Int,
+        offset: Long,
+        length: Long,
+        surfaceTexture: SurfaceTexture?,
+        aspect: Float,
+        sourceTimeUs: Long,
+    ): Boolean
+
+    @JvmStatic external fun nativeClearVideoSourceB(handle: Long)
+
     @JvmStatic external fun nativeSetSourceTimeMicros(handle: Long, micros: Long)
+
+    @JvmStatic external fun nativeSetSourceTimeBMicros(handle: Long, micros: Long)
+
+    @JvmStatic external fun nativeSetVideoTransformB(
+        handle: Long,
+        scale: Float,
+        rotationDegrees: Float,
+        translateX: Float,
+        translateY: Float,
+    )
+
+    @JvmStatic external fun nativeSetVideoOpacity(handle: Long, opacity: Float)
+
+    @JvmStatic external fun nativeSetVideoOpacityB(handle: Long, opacity: Float)
 
     @JvmStatic external fun nativeSetVideoTransform(
         handle: Long,
@@ -79,6 +105,14 @@ internal object NativeBridge {
         rotationDegrees: Float,
         translateX: Float,
         translateY: Float,
+    ): Boolean
+
+    @JvmStatic external fun nativeExportAddTransition(
+        handle: Long,
+        fromIndex: Int,
+        toIndex: Int,
+        startUs: Long,
+        endUs: Long,
     ): Boolean
 
     @JvmStatic external fun nativeExportRenderFrame(
@@ -152,6 +186,22 @@ class ExportEngine : AutoCloseable {
         )
     }
 
+    fun addTransition(
+        fromIndex: Int,
+        toIndex: Int,
+        startUs: Long,
+        endUs: Long,
+    ): Boolean {
+        if (handle == 0L) return false
+        return NativeBridge.nativeExportAddTransition(
+            handle,
+            fromIndex,
+            toIndex,
+            startUs,
+            endUs,
+        )
+    }
+
     fun renderFrame(timeUs: Long, presentationTimeNs: Long): Boolean {
         if (handle == 0L) return false
         return NativeBridge.nativeExportRenderFrame(handle, timeUs, presentationTimeNs)
@@ -183,6 +233,7 @@ class PreviewEngine {
     private val lock = Any()
     private var handle: Long = NativeBridge.nativeCreate()
     private val surfaceTexture = SurfaceTexture(false)
+    private val surfaceTextureB = SurfaceTexture(false)
 
     fun attach(surface: Surface?) = synchronized(lock) {
         if (handle != 0L) NativeBridge.nativeSetSurface(handle, surface)
@@ -218,8 +269,63 @@ class PreviewEngine {
         if (handle != 0L) NativeBridge.nativeClearVideoSource(handle)
     }
 
+    fun setVideoSourceB(
+        fd: Int,
+        offset: Long,
+        length: Long,
+        aspect: Float,
+        sourceTimeUs: Long,
+    ): Boolean = synchronized(lock) {
+        if (handle == 0L) {
+            runCatching { ParcelFileDescriptor.adoptFd(fd).close() }
+            return false
+        }
+        NativeBridge.nativeSetVideoSourceB(
+            handle,
+            fd,
+            offset,
+            length,
+            surfaceTextureB,
+            aspect,
+            sourceTimeUs,
+        )
+    }
+
+    fun clearVideoSourceB() = synchronized(lock) {
+        if (handle != 0L) NativeBridge.nativeClearVideoSourceB(handle)
+    }
+
     fun setSourceTimeMicros(micros: Long) = synchronized(lock) {
         if (handle != 0L) NativeBridge.nativeSetSourceTimeMicros(handle, micros)
+    }
+
+    fun setSourceTimeBMicros(micros: Long) = synchronized(lock) {
+        if (handle != 0L) NativeBridge.nativeSetSourceTimeBMicros(handle, micros)
+    }
+
+    fun setVideoTransformB(
+        scale: Float,
+        rotationDegrees: Float,
+        translateX: Float,
+        translateY: Float,
+    ) = synchronized(lock) {
+        if (handle != 0L) {
+            NativeBridge.nativeSetVideoTransformB(
+                handle,
+                scale,
+                rotationDegrees,
+                translateX,
+                translateY,
+            )
+        }
+    }
+
+    fun setVideoOpacity(opacity: Float) = synchronized(lock) {
+        if (handle != 0L) NativeBridge.nativeSetVideoOpacity(handle, opacity)
+    }
+
+    fun setVideoOpacityB(opacity: Float) = synchronized(lock) {
+        if (handle != 0L) NativeBridge.nativeSetVideoOpacityB(handle, opacity)
     }
 
     fun setVideoTransform(
@@ -260,6 +366,7 @@ class PreviewEngine {
             NativeBridge.nativeDestroy(handle)
             handle = 0L
             surfaceTexture.release()
+            surfaceTextureB.release()
         }
     }
 }

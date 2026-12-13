@@ -6,11 +6,19 @@
 
 namespace ve {
 
+struct CompositeLayer {
+    GLuint texture = 0;
+    const float* textureTransform = nullptr;
+    float sourceAspect = 16.f / 9.f;
+    LayerTransform transform;
+    float opacity = 1.f;
+};
+
 /**
  * Composites the current frame inside the project canvas. The test pattern is
  * shown until a decoded video texture is available; the video path uses the
  * SurfaceTexture transform and preserves source aspect by fitting the quad
- * inside the canvas.
+ * inside the canvas. Up to two layers are blended for transitions.
  */
 class GlCompositor {
 public:
@@ -34,6 +42,17 @@ public:
         bool hasVideo,
         const LayerTransform& layerTransform);
 
+    /** Multi-layer path used by transitions. Layers are drawn bottom-to-top. */
+    void renderLayers(
+        int width,
+        int height,
+        float playhead,
+        float projectAspect,
+        bool playing,
+        const CompositeLayer* layers,
+        int layerCount,
+        bool showPattern);
+
     /** Composite a full-canvas RGBA subtitle texture with alpha blending. */
     void renderSubtitle(int width, int height, float projectAspect, GLuint texture);
 
@@ -47,6 +66,7 @@ private:
     GLint uPlaying_ = -1;
     GLint uTexture_ = -1;
     GLint uTransform_ = -1;
+    GLint uOpacity_ = -1;
     GLint uSubtitleTexture_ = -1;
     GLint uPatternVertexTransform_ = -1;
     GLint uVideoVertexTransform_ = -1;

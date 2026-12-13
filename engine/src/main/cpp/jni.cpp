@@ -177,6 +177,23 @@ Java_com_tkleisas_videoedit_engine_NativeBridge_nativeExportClearSubtitle(
 }
 
 extern "C" JNIEXPORT jboolean JNICALL
+Java_com_tkleisas_videoedit_engine_NativeBridge_nativeExportAddTransition(
+    JNIEnv*,
+    jclass,
+    jlong handle,
+    jint fromIndex,
+    jint toIndex,
+    jlong startUs,
+    jlong endUs
+) {
+    auto* session = reinterpret_cast<ve::ExportSession*>(handle);
+    if (session == nullptr) return JNI_FALSE;
+    return session->addTransition(fromIndex, toIndex, startUs, endUs)
+        ? JNI_TRUE
+        : JNI_FALSE;
+}
+
+extern "C" JNIEXPORT jboolean JNICALL
 Java_com_tkleisas_videoedit_engine_NativeBridge_nativeExportRenderFrame(
     JNIEnv*,
     jclass,
@@ -220,6 +237,98 @@ Java_com_tkleisas_videoedit_engine_NativeBridge_nativeSetVideoSource(
         aspect,
         sourceTimeUs);
     return JNI_TRUE;
+}
+
+extern "C" JNIEXPORT jboolean JNICALL
+Java_com_tkleisas_videoedit_engine_NativeBridge_nativeSetVideoSourceB(
+    JNIEnv* env,
+    jclass,
+    jlong handle,
+    jint fd,
+    jlong offset,
+    jlong length,
+    jobject surfaceTexture,
+    jfloat aspect,
+    jlong sourceTimeUs
+) {
+    ve::Engine* engine = engineFrom(handle);
+    ASurfaceTexture* nativeTexture = surfaceTexture != nullptr
+        ? ASurfaceTexture_fromSurfaceTexture(env, surfaceTexture)
+        : nullptr;
+
+    if (engine == nullptr) {
+        if (fd >= 0) close(fd);
+        if (nativeTexture != nullptr) ASurfaceTexture_release(nativeTexture);
+        return JNI_FALSE;
+    }
+
+    engine->setVideoSourceB(
+        fd,
+        offset,
+        length,
+        nativeTexture,
+        aspect,
+        sourceTimeUs);
+    return JNI_TRUE;
+}
+
+extern "C" JNIEXPORT void JNICALL
+Java_com_tkleisas_videoedit_engine_NativeBridge_nativeClearVideoSourceB(
+    JNIEnv*,
+    jclass,
+    jlong handle
+) {
+    ve::Engine* engine = engineFrom(handle);
+    if (engine != nullptr) engine->clearVideoSourceB();
+}
+
+extern "C" JNIEXPORT void JNICALL
+Java_com_tkleisas_videoedit_engine_NativeBridge_nativeSetSourceTimeBMicros(
+    JNIEnv*,
+    jclass,
+    jlong handle,
+    jlong micros
+) {
+    ve::Engine* engine = engineFrom(handle);
+    if (engine != nullptr) engine->setSourceTimeBMicros(micros);
+}
+
+extern "C" JNIEXPORT void JNICALL
+Java_com_tkleisas_videoedit_engine_NativeBridge_nativeSetVideoTransformB(
+    JNIEnv*,
+    jclass,
+    jlong handle,
+    jfloat scale,
+    jfloat rotationDegrees,
+    jfloat translateX,
+    jfloat translateY
+) {
+    ve::Engine* engine = engineFrom(handle);
+    if (engine != nullptr) {
+        engine->setVideoTransformB(scale, rotationDegrees, translateX, translateY);
+    }
+}
+
+extern "C" JNIEXPORT void JNICALL
+Java_com_tkleisas_videoedit_engine_NativeBridge_nativeSetVideoOpacity(
+    JNIEnv*,
+    jclass,
+    jlong handle,
+    jfloat opacity
+) {
+    ve::Engine* engine = engineFrom(handle);
+    if (engine != nullptr) engine->setVideoOpacity(opacity);
+}
+
+extern "C" JNIEXPORT void JNICALL
+Java_com_tkleisas_videoedit_engine_NativeBridge_nativeSetVideoOpacityB(
+    JNIEnv*,
+    jclass,
+    jlong handle,
+    jfloat opacity
+) {
+    ve::Engine* engine = engineFrom(handle);
+    if (engine != nullptr) engine->setVideoOpacityB(opacity);
 }
 
 extern "C" JNIEXPORT void JNICALL

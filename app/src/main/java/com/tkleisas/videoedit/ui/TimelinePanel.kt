@@ -10,6 +10,7 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.rememberTransformableState
 import androidx.compose.foundation.gestures.transformable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -31,6 +32,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
@@ -269,6 +271,26 @@ fun TimelinePanel(
                 )
             }
 
+            // Transition markers at the cut point.
+            state.project.transitions.forEach { transition ->
+                val to = videoTrack?.clips?.firstOrNull { it.id == transition.toClipId }
+                    ?: return@forEach
+                val cutUs = to.start.value
+                if (cutUs < window.startUs || cutUs > window.endUs) return@forEach
+                val markerX = contentLeft + window.fractionFor(cutUs) * contentWidth
+                val markerY = trackTop + 5.dp.toPx()
+                val half = 4.dp.toPx()
+                val diamond = Path().apply {
+                    moveTo(markerX, markerY - half)
+                    lineTo(markerX + half, markerY)
+                    lineTo(markerX, markerY + half)
+                    lineTo(markerX - half, markerY)
+                    close()
+                }
+                drawPath(diamond, colors.secondary)
+                drawPath(diamond, colors.surface, style = Stroke(1.dp.toPx()))
+            }
+
             subtitleTrack?.cues?.forEach { cue ->
                 if (cue.end.value > window.startUs && cue.start.value < window.endUs) {
                     val x1 = contentLeft + window.fractionFor(cue.start.value) * contentWidth
@@ -384,63 +406,120 @@ private fun TimelineHeader(
     onOpenSubtitles: () -> Unit,
     onOpenTransform: () -> Unit,
 ) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(36.dp)
-            .padding(horizontal = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(
-            text = "TIMELINE",
-            color = colors.primary,
-            fontSize = 10.sp,
-            letterSpacing = 1.6.sp,
-            fontWeight = FontWeight.Bold,
-            fontFamily = FontFamily.Monospace,
-        )
-        Spacer(Modifier.width(10.dp))
-        Text(
-            text = "TAP: SEEK / SELECT  ·  DRAG EDGE: TRIM  ·  RING: MODE",
-            color = colors.onSurfaceVariant,
-            fontSize = 9.sp,
-            fontFamily = FontFamily.Monospace,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f),
-        )
-        if (state.selectedClipId != null) {
-            HeaderAction("◀ MOVE") { state.moveSelectedBy(-1) }
-            HeaderAction("MOVE ▶") { state.moveSelectedBy(1) }
-            HeaderAction("XF", onClick = onOpenTransform)
-            Spacer(Modifier.width(2.dp))
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val compact = maxWidth < 600.dp
+        if (compact) {
+            Column {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(34.dp)
+                        .padding(horizontal = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    TimelineTitle(colors)
+                    Spacer(Modifier.weight(1f))
+                    HeaderAction("CC", onClick = onOpenSubtitles)
+                    ZoomControls(state)
+                    Spacer(Modifier.width(4.dp))
+                    HeaderTimecode(state)
+                }
+                if (state.selectedClipId != null) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(28.dp)
+                            .padding(horizontal = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        SelectionActions(state, onOpenTransform)
+                        Spacer(Modifier.weight(1f))
+                    }
+                }
+            }
+        } else {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(36.dp)
+                    .padding(horizontal = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                TimelineTitle(colors)
+                Spacer(Modifier.width(10.dp))
+                Text(
+                    text = "TAP: SEEK / SELECT  ·  DRAG EDGE: TRIM  ·  RING: MODE",
+                    color = colors.onSurfaceVariant,
+                    fontSize = 9.sp,
+                    fontFamily = FontFamily.Monospace,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+                if (state.selectedClipId != null) {
+                    SelectionActions(state, onOpenTransform)
+                    Spacer(Modifier.width(2.dp))
+                }
+                HeaderAction("CC", onClick = onOpenSubtitles)
+                Spacer(Modifier.width(2.dp))
+                ZoomControls(state)
+                Spacer(Modifier.width(8.dp))
+                HeaderTimecode(state)
+            }
         }
-        HeaderAction("CC", onClick = onOpenSubtitles)
-        Spacer(Modifier.width(2.dp))
-        HeaderAction(
-            label = "−",
-            enabled = state.zoom > 1f,
-            onClick = { state.changeZoom(state.zoom / 1.5f) },
-        )
-        Text(
-            text = String.format(Locale.US, "%.1f×", state.zoom),
-            color = colors.secondary,
-            fontSize = 10.sp,
-            fontFamily = FontFamily.Monospace,
-        )
-        HeaderAction(
-            label = "+",
-            enabled = state.zoom < 12f,
-            onClick = { state.changeZoom(state.zoom * 1.5f) },
-        )
-        Spacer(Modifier.width(8.dp))
-        Text(
-            text = state.project.fps.timecode(state.playheadUs),
-            color = colors.onSurface,
-            fontSize = 11.sp,
-            fontFamily = FontFamily.Monospace,
-            fontWeight = FontWeight.Bold,
-        )
     }
+}
+
+@Composable
+private fun TimelineTitle(colors: androidx.compose.material3.ColorScheme) {
+    Text(
+        text = "TIMELINE",
+        color = colors.primary,
+        fontSize = 10.sp,
+        letterSpacing = 1.6.sp,
+        fontWeight = FontWeight.Bold,
+        fontFamily = FontFamily.Monospace,
+    )
+}
+
+@Composable
+private fun SelectionActions(state: EditorState, onOpenTransform: () -> Unit) {
+    HeaderAction("◀ MOVE") { state.moveSelectedBy(-1) }
+    HeaderAction("MOVE ▶") { state.moveSelectedBy(1) }
+    HeaderAction("XF", onClick = onOpenTransform)
+    HeaderAction("TR", onClick = { state.addCrossfadeToNext() })
+}
+
+@Composable
+private fun ZoomControls(state: EditorState) {
+    HeaderAction(
+        label = "−",
+        enabled = state.zoom > 1f,
+        onClick = { state.changeZoom(state.zoom / 1.5f) },
+    )
+    Text(
+        text = String.format(Locale.US, "%.1f×", state.zoom),
+        color = EditorAmber,
+        fontSize = 10.sp,
+        fontFamily = FontFamily.Monospace,
+    )
+    HeaderAction(
+        label = "+",
+        enabled = state.zoom < 12f,
+        onClick = { state.changeZoom(state.zoom * 1.5f) },
+    )
+}
+
+@Composable
+private fun HeaderTimecode(state: EditorState) {
+    Text(
+        text = state.project.fps.timecode(state.playheadUs),
+        color = MaterialTheme.colorScheme.onSurface,
+        fontSize = 11.sp,
+        fontFamily = FontFamily.Monospace,
+        fontWeight = FontWeight.Bold,
+        maxLines = 1,
+        softWrap = false,
+    )
 }
 

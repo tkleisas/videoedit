@@ -47,6 +47,9 @@ Landscape / tablet
   burn-in during export. Preview audio uses OS-mixed MediaPlayer layers.
 - Export is H.264 video plus AAC-LC 48 kHz stereo. Audio mixdown includes music
   and embedded video audio with volume/fades (10-minute mixdown cap for now).
+- Crossfade transitions at a selected cut, blended by a two-layer native GL
+  compositor in preview and export; timeline transition markers and a one-tap
+  **TR** action. Wipe/slide shaders are still mapped to crossfade.
 - Pure `RenderPlanBuilder` resolving clips, source time, fades, transitions
   and subtitles for a frame; the native renderer resolves the active layer and
   seeks its decoder to the mapped source time.

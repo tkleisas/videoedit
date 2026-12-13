@@ -32,6 +32,8 @@ device, OS, clip and observed result in the PR.
 | Transform export | 18 s 540-frame H.264 export; frame at 14 s shows the same rotated/scaled video |
 | Audio preview | MediaPlayer layer created/prepared; started at the mapped source time |
 | Audio export | MP4 has H.264 1920×1080/30 plus AAC 48 kHz stereo; mean -25.9 dB, max -16.2 dB |
+| Transition preview | two decoders active at the cut; preview shows both source patterns blended |
+| Transition export | 24 s MP4; frames at 18.0 and 18.2 s show the 50/50 and incoming-dominant blend |
 
 ## Procedure
 

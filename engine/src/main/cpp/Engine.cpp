@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <chrono>
+#include <cmath>
 
 namespace ve {
 
@@ -43,8 +44,13 @@ Engine::~Engine() {
         std::lock_guard<std::mutex> lock(videoMutex_);
         releasePendingVideoLocked();
     }
-    // The render loop releases videoSource_ with the EGL context current.
+    {
+        std::lock_guard<std::mutex> lock(videoMutexB_);
+        releasePendingVideoBLocked();
+    }
+    // The render loop releases video sources with the EGL context current.
     videoSource_.reset();
+    videoSourceB_.reset();
 }
 
 void Engine::setSurface(ANativeWindow* window) {
@@ -123,6 +129,90 @@ void Engine::setVideoTransform(
     videoTranslateX_.store(translateX);
     videoTranslateY_.store(translateY);
     wakeRenderThread();
+}
+
+void Engine::setVideoOpacity(float opacity) {
+    videoOpacity_.store(std::fmin(std::fmax(opacity, 0.f), 1.f));
+    wakeRenderThread();
+}
+
+void Engine::setVideoSourceB(
+    int fd,
+    int64_t offset,
+    int64_t length,
+    ASurfaceTexture* surfaceTexture,
+    float aspect,
+    int64_t sourceTimeUs
+) {
+    {
+        std::lock_guard<std::mutex> lock(videoMutexB_);
+        releasePendingVideoBLocked();
+
+        if (fd < 0 || surfaceTexture == nullptr) {
+            if (fd >= 0) close(fd);
+            if (surfaceTexture != nullptr) ASurfaceTexture_release(surfaceTexture);
+            pendingVideoB_ = PendingVideo{};
+            sourceRequestsB_.clearSource();
+        } else {
+            pendingVideoB_ = PendingVideo{
+                fd,
+                offset,
+                length,
+                surfaceTexture,
+                aspect,
+                sourceTimeUs,
+            };
+            sourceRequestsB_.replaceSource();
+        }
+        sourceTimeBUs_.store(sourceTimeUs);
+    }
+    wakeRenderThread();
+}
+
+void Engine::clearVideoSourceB() {
+    {
+        std::lock_guard<std::mutex> lock(videoMutexB_);
+        releasePendingVideoBLocked();
+        pendingVideoB_ = PendingVideo{};
+        sourceRequestsB_.clearSource();
+    }
+    wakeRenderThread();
+}
+
+void Engine::setSourceTimeBMicros(int64_t micros) {
+    sourceTimeBUs_.store(micros);
+    wakeRenderThread();
+}
+
+void Engine::setVideoTransformB(
+    float scale,
+    float rotationDegrees,
+    float translateX,
+    float translateY
+) {
+    videoScaleB_.store(scale);
+    videoRotationB_.store(rotationDegrees);
+    videoTranslateXB_.store(translateX);
+    videoTranslateYB_.store(translateY);
+    wakeRenderThread();
+}
+
+void Engine::setVideoOpacityB(float opacity) {
+    videoOpacityB_.store(std::fmin(std::fmax(opacity, 0.f), 1.f));
+    wakeRenderThread();
+}
+
+void Engine::releasePendingVideoBLocked() {
+    if (!pendingVideoB_.has_value()) return;
+    PendingVideo& pending = *pendingVideoB_;
+    if (pending.fd >= 0) {
+        close(pending.fd);
+        pending.fd = -1;
+    }
+    if (pending.surfaceTexture != nullptr) {
+        ASurfaceTexture_release(pending.surfaceTexture);
+        pending.surfaceTexture = nullptr;
+    }
 }
 
 void Engine::releasePendingVideoLocked() {
@@ -237,6 +327,40 @@ void Engine::applyPendingVideo() {
     videoSource_ = std::move(source);
 }
 
+void Engine::applyPendingVideoB() {
+    std::optional<PendingVideo> pending;
+    SourceRequestSnapshot request;
+    {
+        std::lock_guard<std::mutex> lock(videoMutexB_);
+        const auto next = sourceRequestsB_.pending();
+        if (!next.has_value()) return;
+        request = *next;
+        pending = pendingVideoB_;
+        pendingVideoB_.reset();
+        sourceRequestsB_.markApplied(request.generation);
+    }
+
+    videoSourceB_.reset();
+    lastRequestedSourceBUs_ = -1;
+
+    if (request.clear || !pending.has_value() || pending->fd < 0 ||
+        pending->surfaceTexture == nullptr) {
+        return;
+    }
+
+    auto source = std::make_unique<VideoSource>();
+    if (!source->open(
+            pending->fd,
+            pending->offset,
+            pending->length,
+            pending->surfaceTexture,
+            pending->aspect)) {
+        __android_log_print(ANDROID_LOG_ERROR, kTag, "Video source B open failed");
+        return;
+    }
+    videoSourceB_ = std::move(source);
+}
+
 void Engine::loop() {
     if (!egl_.init()) {
         __android_log_print(ANDROID_LOG_ERROR, kTag, "EGL init failed");
@@ -261,6 +385,7 @@ void Engine::loop() {
             }
             if (compositorReady_) {
                 applyPendingVideo();
+                applyPendingVideoB();
                 if (videoSource_ != nullptr) {
                     const int64_t target = sourceTimeUs_.load();
                     if (target != lastRequestedSourceUs_) {
@@ -269,30 +394,63 @@ void Engine::loop() {
                         }
                     }
                     videoSource_->updateTexture();
-                    textureUpdatePending = videoSource_->textureUpdatePending();
+                    textureUpdatePending = textureUpdatePending ||
+                        videoSource_->textureUpdatePending();
                 }
-                const LayerTransform layerTransform{
-                    videoScale_.load(),
-                    videoRotation_.load(),
-                    videoTranslateX_.load(),
-                    videoTranslateY_.load(),
-                };
+                if (videoSourceB_ != nullptr) {
+                    const int64_t target = sourceTimeBUs_.load();
+                    if (target != lastRequestedSourceBUs_) {
+                        if (videoSourceB_->renderFrameAt(target)) {
+                            lastRequestedSourceBUs_ = target;
+                        }
+                    }
+                    videoSourceB_->updateTexture();
+                    textureUpdatePending = textureUpdatePending ||
+                        videoSourceB_->textureUpdatePending();
+                }
 
                 const int64_t duration = std::max<int64_t>(durationUs_.load(), 1);
                 const float playhead = static_cast<float>(playheadUs_.load()) /
                                        static_cast<float>(duration);
-                const bool hasVideo = videoSource_ != nullptr && videoSource_->hasFrame();
-                compositor_.render(
+                CompositeLayer layers[2];
+                int layerCount = 0;
+                if (videoSource_ != nullptr && videoSource_->hasFrame()) {
+                    layers[layerCount++] = CompositeLayer{
+                        videoSource_->texture(),
+                        videoSource_->transform(),
+                        videoSource_->aspect(),
+                        LayerTransform{
+                            videoScale_.load(),
+                            videoRotation_.load(),
+                            videoTranslateX_.load(),
+                            videoTranslateY_.load(),
+                        },
+                        videoOpacity_.load(),
+                    };
+                }
+                if (videoSourceB_ != nullptr && videoSourceB_->hasFrame()) {
+                    layers[layerCount++] = CompositeLayer{
+                        videoSourceB_->texture(),
+                        videoSourceB_->transform(),
+                        videoSourceB_->aspect(),
+                        LayerTransform{
+                            videoScaleB_.load(),
+                            videoRotationB_.load(),
+                            videoTranslateXB_.load(),
+                            videoTranslateYB_.load(),
+                        },
+                        videoOpacityB_.load(),
+                    };
+                }
+                compositor_.renderLayers(
                     egl_.width(),
                     egl_.height(),
                     playhead,
                     projectAspect_.load(),
                     playing_.load(),
-                    hasVideo ? videoSource_->texture() : 0,
-                    hasVideo ? videoSource_->transform() : nullptr,
-                    videoSource_ != nullptr ? videoSource_->aspect() : 0.f,
-                    hasVideo,
-                    layerTransform
+                    layers,
+                    layerCount,
+                    true
                 );
                 egl_.swapBuffers();
                 if (!loggedFirstFrame_) {
@@ -318,6 +476,7 @@ void Engine::loop() {
         egl_.makeCurrent();
     }
     videoSource_.reset();
+    videoSourceB_.reset();
     compositor_.release();
     egl_.release();
 }

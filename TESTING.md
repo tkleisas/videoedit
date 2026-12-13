@@ -55,6 +55,9 @@ Rules:
 - `TransformMathTest`/`layer_transform_test`: domain clamps, rotation snaps,
   aspect-correct native NDC matrix.
 - `AudioFadeTest`: volume/fade envelope shared by the audio mixdown.
+- `RenderPlanTest`: two-layer transition plan/progress and audio-layer inclusion.
+- Device transition verification: two decoders active in preview; exported
+  frame at the cut is a 50/50 blend of both source patterns.
 - `SrtParserTest`: standard/BOM/CRLF/dot-ms SRT, multiline text, malformed
   blocks, ordering.
 - `SubtitleOpsTest`/`SubtitlePlanTest`: cue add/update/delete/sorting and

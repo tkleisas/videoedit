@@ -104,6 +104,18 @@ Add a **Transform** inspector for the selected clip:
 - Multi-layer/transition compositing applies each layer's transform
   independently once two-source rendering lands.
 
+## 5b. Transitions (crossfade implemented)
+
+- Select a clip that touches its next clip and tap **TR** to add a 0.5 s
+  crossfade centred on the cut.
+- The native compositor blends two sources; preview uses two decoders and the
+  export session promotes the incoming source at the cut.
+- Timeline cuts with a transition show an amber diamond marker.
+- Wipe/slide/dip kinds currently share the crossfade blend; dedicated shaders
+  and a transition inspector (kind, duration) are next.
+- Audio is not crossfaded yet; both clips' audio mix at full gain during the
+  visual overlap.
+
 ## 6. Subtitles
 
 - **Write in-app:** CC button opens the subtitle editor; add at playhead,

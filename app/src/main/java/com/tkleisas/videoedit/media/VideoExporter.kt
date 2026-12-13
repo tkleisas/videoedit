@@ -197,6 +197,28 @@ class VideoExporter(private val context: Context) {
                 check(added) { "Could not add ${preparedClip.clip.media.displayName}" }
             }
 
+            val clipIndexById = prepared
+                .sortedBy { it.clip.start.value }
+                .mapIndexed { index, preparedClip -> preparedClip.clip.id to index }
+                .toMap()
+            for (transition in project.transitions) {
+                val fromIndex = clipIndexById[transition.fromClipId] ?: continue
+                val toIndex = clipIndexById[transition.toClipId] ?: continue
+                val toClip = prepared.firstOrNull { it.clip.id == transition.toClipId }?.clip
+                    ?: continue
+                val fromClip = prepared.firstOrNull { it.clip.id == transition.fromClipId }?.clip
+                    ?: continue
+                if (fromClip.end != toClip.start) continue
+                val half = transition.duration.value / 2L
+                val cut = toClip.start.value
+                engine.addTransition(
+                    fromIndex = fromIndex,
+                    toIndex = toIndex,
+                    startUs = cut - half,
+                    endUs = cut + half,
+                )
+            }
+
             val bufferInfo = MediaCodec.BufferInfo()
             var trackIndex = -1
 
