@@ -90,7 +90,8 @@ bool ExportSession::addTransition(
     int fromIndex,
     int toIndex,
     int64_t startUs,
-    int64_t endUs
+    int64_t endUs,
+    int kind
 ) {
     if (fromIndex < 0 || toIndex < 0 ||
         fromIndex >= static_cast<int>(clips_.size()) ||
@@ -98,7 +99,7 @@ bool ExportSession::addTransition(
         endUs <= startUs) {
         return false;
     }
-    transitions_.push_back(ExportTransition{fromIndex, toIndex, startUs, endUs});
+    transitions_.push_back(ExportTransition{fromIndex, toIndex, startUs, endUs, kind});
     return true;
 }
 
@@ -229,10 +230,30 @@ bool ExportSession::renderFrame(int64_t timeUs, int64_t presentationTimeNs) {
         if (inTransition_) {
             const float progress = static_cast<float>(timeUs - transition->startUs) /
                 static_cast<float>(transition->endUs - transition->startUs);
-            if (renderSource(transition->fromIndex, timeUs, 1.f, &layers[layerCount])) {
+            float fromOpacity = 1.f;
+            float toOpacity = progress;
+            // TransitionKind: CROSSFADE=0, DIP_TO_BLACK=1, DIP_TO_WHITE=2.
+            if (transition->kind == 1 || transition->kind == 2) {
+                if (progress < 0.5f) {
+                    fromOpacity = 1.f - 2.f * progress;
+                    toOpacity = 0.f;
+                } else {
+                    fromOpacity = 0.f;
+                    toOpacity = 2.f * progress - 1.f;
+                }
+            }
+            if (renderSource(
+                    transition->fromIndex,
+                    timeUs,
+                    fromOpacity,
+                    &layers[layerCount])) {
                 layerCount++;
             }
-            if (renderSource(transition->toIndex, timeUs, progress, &layers[layerCount])) {
+            if (renderSource(
+                    transition->toIndex,
+                    timeUs,
+                    toOpacity,
+                    &layers[layerCount])) {
                 layerCount++;
             }
         }

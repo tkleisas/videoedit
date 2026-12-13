@@ -219,6 +219,7 @@ class VideoExporter(private val context: Context) {
                     toIndex = toIndex,
                     startUs = cut - half,
                     endUs = cut + half,
+                    kind = transition.kind.ordinal,
                 )
             }
 

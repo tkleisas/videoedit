@@ -111,8 +111,9 @@ Add a **Transform** inspector for the selected clip:
 - The native compositor blends two sources; preview uses two decoders and the
   export session promotes the incoming source at the cut.
 - Timeline cuts with a transition show an amber diamond marker.
-- Wipe/slide/dip kinds currently share the crossfade blend; dedicated shaders
-  and a transition inspector (kind, duration) are next.
+- The TR dialog selects crossfade or dip-to-black and 0.3/0.5/1.0 s duration.
+- Wipe/slide render as crossfade; dip-to-white renders as black until dedicated
+  shaders land.
 - Audio is not crossfaded yet; both clips' audio mix at full gain during the
   visual overlap.
 

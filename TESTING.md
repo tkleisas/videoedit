@@ -65,7 +65,7 @@ Rules:
 - `TextureRotation`/`FrameSelectionPolicy`/`SourceRequestPolicy` host tests:
   decoder rotation, target/preroll selection, coalesced source commands.
 - `ExportPlanTest`: frame count, NTSC timestamps, tail coverage.
-- `ExportOptionsTest`: 1080p/720p dimensions for landscape, portrait and square.
+- `ExportOptionsTest`: 1080p/720p and 16:9/9:16/1:1/4:5 dimensions.
 - `export_timeline_test` (C++): active clip and source-time mapping at clip
   boundaries and speed.
 - `SerializationTest`: full project round-trip including value-class time.

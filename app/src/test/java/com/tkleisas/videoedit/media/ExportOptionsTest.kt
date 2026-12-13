@@ -44,6 +44,30 @@ class ExportOptionsTest {
     }
 
     @Test
+    fun portrait_preset_swaps_dimensions() {
+        val options = ExportOptions.forProject(
+            project(CanvasSpec.Landscape1080p),
+            shortSide = 1080,
+            codec = ExportCodec.H264,
+            exportAspect = ExportAspect.PORTRAIT,
+        )
+        assertEquals(1080, options.width)
+        assertEquals(1920, options.height)
+    }
+
+    @Test
+    fun four_five_preset() {
+        val options = ExportOptions.forProject(
+            project(CanvasSpec.Landscape1080p),
+            shortSide = 1080,
+            codec = ExportCodec.H264,
+            exportAspect = ExportAspect.PORTRAIT_4_5,
+        )
+        assertEquals(1080, options.width)
+        assertEquals(1350, options.height)
+    }
+
+    @Test
     fun square_stays_square() {
         val options = ExportOptions.forProject(
             project(CanvasSpec.Square1080),

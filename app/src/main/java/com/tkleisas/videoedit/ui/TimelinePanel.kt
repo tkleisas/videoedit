@@ -60,6 +60,7 @@ fun TimelinePanel(
     state: EditorState,
     onOpenSubtitles: () -> Unit,
     onOpenTransform: () -> Unit,
+    onOpenTransition: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val colors = MaterialTheme.colorScheme
@@ -88,7 +89,7 @@ fun TimelinePanel(
     val boldTypeface = remember { Typeface.create("sans-serif-medium", Typeface.BOLD) }
 
     Column(modifier.background(colors.surface)) {
-        TimelineHeader(state, colors, onOpenSubtitles, onOpenTransform)
+        TimelineHeader(state, colors, onOpenSubtitles, onOpenTransform, onOpenTransition)
         Box(Modifier.fillMaxWidth().height(1.dp).background(colors.outline.copy(alpha = 0.4f)))
         Canvas(
             modifier = Modifier
@@ -405,6 +406,7 @@ private fun TimelineHeader(
     colors: androidx.compose.material3.ColorScheme,
     onOpenSubtitles: () -> Unit,
     onOpenTransform: () -> Unit,
+    onOpenTransition: () -> Unit,
 ) {
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val compact = maxWidth < 600.dp
@@ -432,7 +434,7 @@ private fun TimelineHeader(
                             .padding(horizontal = 10.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        SelectionActions(state, onOpenTransform)
+                        SelectionActions(state, onOpenTransform, onOpenTransition)
                         Spacer(Modifier.weight(1f))
                     }
                 }
@@ -457,7 +459,7 @@ private fun TimelineHeader(
                     modifier = Modifier.weight(1f),
                 )
                 if (state.selectedClipId != null) {
-                    SelectionActions(state, onOpenTransform)
+                    SelectionActions(state, onOpenTransform, onOpenTransition)
                     Spacer(Modifier.width(2.dp))
                 }
                 HeaderAction("CC", onClick = onOpenSubtitles)
@@ -483,11 +485,15 @@ private fun TimelineTitle(colors: androidx.compose.material3.ColorScheme) {
 }
 
 @Composable
-private fun SelectionActions(state: EditorState, onOpenTransform: () -> Unit) {
+private fun SelectionActions(
+    state: EditorState,
+    onOpenTransform: () -> Unit,
+    onOpenTransition: () -> Unit,
+) {
     HeaderAction("◀ MOVE") { state.moveSelectedBy(-1) }
     HeaderAction("MOVE ▶") { state.moveSelectedBy(1) }
     HeaderAction("XF", onClick = onOpenTransform)
-    HeaderAction("TR", onClick = { state.addCrossfadeToNext() })
+    HeaderAction("TR", onClick = onOpenTransition)
 }
 
 @Composable

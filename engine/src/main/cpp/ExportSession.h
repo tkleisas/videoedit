@@ -48,7 +48,12 @@ public:
         float aspect,
         const LayerTransform& transform);
 
-    bool addTransition(int fromIndex, int toIndex, int64_t startUs, int64_t endUs);
+    bool addTransition(
+        int fromIndex,
+        int toIndex,
+        int64_t startUs,
+        int64_t endUs,
+        int kind);
 
     bool renderFrame(int64_t timeUs, int64_t presentationTimeNs);
     bool setSubtitlePixels(const uint8_t* pixels, int width, int height);
@@ -71,6 +76,7 @@ private:
         int toIndex = -1;
         int64_t startUs = 0;
         int64_t endUs = 0;
+        int kind = 0;
     };
 
     bool activateClip(int index, bool secondLayer);

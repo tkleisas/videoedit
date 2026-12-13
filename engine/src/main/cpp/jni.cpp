@@ -184,11 +184,12 @@ Java_com_tkleisas_videoedit_engine_NativeBridge_nativeExportAddTransition(
     jint fromIndex,
     jint toIndex,
     jlong startUs,
-    jlong endUs
+    jlong endUs,
+    jint kind
 ) {
     auto* session = reinterpret_cast<ve::ExportSession*>(handle);
     if (session == nullptr) return JNI_FALSE;
-    return session->addTransition(fromIndex, toIndex, startUs, endUs)
+    return session->addTransition(fromIndex, toIndex, startUs, endUs, kind)
         ? JNI_TRUE
         : JNI_FALSE;
 }

@@ -196,8 +196,9 @@ later.
 - **Transitions:** the compositor accepts up to two opacity-blended video
   layers. Preview binds two `VideoSource`s; export keeps a second decoder and
   promotes the incoming source at the cut so its SurfaceTexture is not
-  reattached. Crossfade is fully wired; wipe/slide currently render as
-  crossfade until dedicated shaders land.
+  reattached. Crossfade and dip-to-black are wired; dip-to-white currently
+  renders as black, and wipe/slide render as crossfade until dedicated shaders
+  land. Transition kind and duration are selected in the TR dialog.
 
 ## Media access and gotchas
 
@@ -290,7 +291,7 @@ to the debug key and the workflow prints a warning.
 | 0.3 | Clip reorder, audio/SRT import, subtitle editor+burn-in, video-only export, settings, zoom, frame nudge, rate modifiers, transforms (done); audio playback/mix, proxies, transitions next |
 | 0.4 | Audio track, waveform, preview layers, mixdown + AAC mux (done; A/V drift correction next) |
 | 0.5 | Crossfade transitions (done), overlay/PiP, wipe/slide shaders |
-| 0.6 | Subtitle import/edit/burn-in, export presets (9:16, 1:1, 4:5) |
+| 0.7 | Export canvas presets, dip-to-black, exported aspect presets (done); PiP/overlays, wipe/slide shaders, WebM/GIF, HDR |
 | 1.0 | Performance, device matrix, HDR/10-bit plan, polish, Play release |
 
 ## Known risks

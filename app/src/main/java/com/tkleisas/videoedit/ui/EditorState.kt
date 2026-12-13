@@ -250,8 +250,11 @@ class EditorState(
         zoom = value.coerceIn(1f, 12f)
     }
 
-    /** Add a 0.5 s crossfade between the selected clip and its adjacent next. */
-    fun addCrossfadeToNext() {
+    /** Add a transition between the selected clip and its adjacent next. */
+    fun addTransitionToNext(
+        kind: TransitionKind = TransitionKind.CROSSFADE,
+        requestedDurationUs: Long = 500_000L,
+    ) {
         val trackId = selectedTrackId
         val clipId = selectedClipId
         if (trackId == null || clipId == null) {
@@ -271,24 +274,38 @@ class EditorState(
             status = "Clips must touch to add a transition"
             return
         }
-        if (project.transitions.any { it.fromClipId == from.id && it.toClipId == to.id }) {
-            status = "Transition already exists"
-            return
-        }
-        val durationUs = minOf(500_000L, from.duration.value / 2, to.duration.value / 2)
+        val durationUs = minOf(requestedDurationUs, from.duration.value / 2, to.duration.value / 2)
         if (durationUs < 100_000L) {
             status = "Clips are too short for a transition"
+            return
+        }
+        val existing = project.transitions.firstOrNull {
+            it.fromClipId == from.id && it.toClipId == to.id
+        }
+        if (existing != null) {
+            edit {
+                it.copy(
+                    transitions = it.transitions.map { transition ->
+                        if (transition.id == existing.id) {
+                            transition.copy(kind = kind, duration = Micros(durationUs))
+                        } else {
+                            transition
+                        }
+                    },
+                )
+            }
+            status = "Transition updated"
             return
         }
         val transition = Transition(
             id = UUID.randomUUID().toString(),
             fromClipId = from.id,
             toClipId = to.id,
-            kind = TransitionKind.CROSSFADE,
+            kind = kind,
             duration = Micros(durationUs),
         )
         edit { it.copy(transitions = it.transitions + transition) }
-        status = "Crossfade added (0.5s)"
+        status = "${kind.name.lowercase().replace('_', ' ')} added"
     }
 
     fun updateSelectedTransform(transform: Transform) {

@@ -79,6 +79,7 @@ fun EditorScreen(
     var exporting by remember { mutableStateOf(false) }
     var subtitleEditorOpen by remember { mutableStateOf(false) }
     var transformDialogOpen by remember { mutableStateOf(false) }
+    var transitionDialogOpen by remember { mutableStateOf(false) }
     var settingsOpen by remember { mutableStateOf(false) }
     var exportDialogOpen by remember { mutableStateOf(false) }
     var pendingExportOptions by remember { mutableStateOf<ExportOptions?>(null) }
@@ -260,7 +261,17 @@ fun EditorScreen(
     }
     val transition = renderPlan.activeTransition
     val opacities = if (transition != null && previewLayers.size > 1) {
-        listOf(1f, transition.progress)
+        when (transition.kind) {
+            com.tkleisas.videoedit.domain.TransitionKind.DIP_TO_BLACK,
+            com.tkleisas.videoedit.domain.TransitionKind.DIP_TO_WHITE,
+            -> if (transition.progress < 0.5f) {
+                listOf(1f - 2f * transition.progress, 0f)
+            } else {
+                listOf(0f, 2f * transition.progress - 1f)
+            }
+
+            else -> listOf(1f, transition.progress)
+        }
     } else {
         List(previewLayers.size) { 1f }
     }
@@ -340,6 +351,7 @@ fun EditorScreen(
                     subtitles = renderPlan.subtitles,
                     onOpenSubtitles = { subtitleEditorOpen = true },
                     onOpenTransform = { transformDialogOpen = true },
+                    onOpenTransition = { transitionDialogOpen = true },
                     haptics = settings.haptics,
                     modifier = Modifier.weight(1f),
                 )
@@ -351,6 +363,7 @@ fun EditorScreen(
                     subtitles = renderPlan.subtitles,
                     onOpenSubtitles = { subtitleEditorOpen = true },
                     onOpenTransform = { transformDialogOpen = true },
+                    onOpenTransition = { transitionDialogOpen = true },
                     haptics = settings.haptics,
                     modifier = Modifier.weight(1f),
                 )
@@ -367,6 +380,12 @@ fun EditorScreen(
             TransformDialog(
                 state = state,
                 onDismiss = { transformDialogOpen = false },
+            )
+        }
+        if (transitionDialogOpen) {
+            TransitionDialog(
+                state = state,
+                onDismiss = { transitionDialogOpen = false },
             )
         }
         if (exportDialogOpen) {
@@ -422,6 +441,7 @@ private fun WideEditor(
     subtitles: List<com.tkleisas.videoedit.domain.SubtitleLayer>,
     onOpenSubtitles: () -> Unit,
     onOpenTransform: () -> Unit,
+    onOpenTransition: () -> Unit,
     haptics: Boolean,
     modifier: Modifier,
 ) {
@@ -447,6 +467,7 @@ private fun WideEditor(
             state = state,
             onOpenSubtitles = onOpenSubtitles,
             onOpenTransform = onOpenTransform,
+            onOpenTransition = onOpenTransition,
             modifier = Modifier.weight(0.52f).fillMaxWidth(),
         )
     }
@@ -460,6 +481,7 @@ private fun PortraitEditor(
     subtitles: List<com.tkleisas.videoedit.domain.SubtitleLayer>,
     onOpenSubtitles: () -> Unit,
     onOpenTransform: () -> Unit,
+    onOpenTransition: () -> Unit,
     haptics: Boolean,
     modifier: Modifier,
 ) {
@@ -485,6 +507,7 @@ private fun PortraitEditor(
             state = state,
             onOpenSubtitles = onOpenSubtitles,
             onOpenTransform = onOpenTransform,
+            onOpenTransition = onOpenTransition,
             modifier = Modifier.weight(1f).fillMaxWidth(),
         )
     }

@@ -113,6 +113,7 @@ internal object NativeBridge {
         toIndex: Int,
         startUs: Long,
         endUs: Long,
+        kind: Int,
     ): Boolean
 
     @JvmStatic external fun nativeExportRenderFrame(
@@ -191,6 +192,7 @@ class ExportEngine : AutoCloseable {
         toIndex: Int,
         startUs: Long,
         endUs: Long,
+        kind: Int,
     ): Boolean {
         if (handle == 0L) return false
         return NativeBridge.nativeExportAddTransition(
@@ -199,6 +201,7 @@ class ExportEngine : AutoCloseable {
             toIndex,
             startUs,
             endUs,
+            kind,
         )
     }
 
