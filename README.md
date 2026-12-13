@@ -7,7 +7,7 @@ A local-first video editor for Android phones and tablets, built with Kotlin,
 Jetpack Compose and a native C++ GL renderer. The jog dial is a primary input:
 scrub, trim and zoom without leaving the timeline.
 
-**Status: 0.16 in development.** The adaptive Compose shell, immutable timeline
+**Status: 0.17 in development.** The adaptive Compose shell, immutable timeline
 model, undo, jog interaction, project persistence, SAF import, trim handles,
 native MediaCodec → SurfaceTexture → GL preview, audio, transitions, PiP and
 MP4 export are working on physical phones and tablets. HDR, WebM/GIF and the
@@ -64,6 +64,9 @@ Landscape / tablet
 - GIF export uses the same native render graph with an offscreen ImageReader:
   854×480 (480 px short-side cap), 10 fps, fixed 256-colour palette, 15 s max,
   silent. Subtitle burn-in and PiP are included.
+- HDR sources are detected at import (PQ/HLG transfer or BT.2020 primaries),
+  tagged **HDR** on the clip and in the import status. Preview and export are
+  SDR in this build; tone mapping is a later milestone.
 - Export is owned by an application-level controller and a media-processing
   foreground service, with an ongoing progress notification; it keeps running
   when the editor is backgrounded or the activity is recreated. Cancel from the
@@ -80,7 +83,7 @@ Landscape / tablet
   frame-by-frame clip nudges that preserve gaps.
 - Per-clip transform inspector (scale 25–400%, rotation with ±90° snaps,
   normalized X/Y), applied by the native GL renderer in preview and export.
-- 146 JVM tests including seeded property tests, native host time/seek/export/
+- 147 JVM tests including seeded property tests, native host time/seek/export/
   transform tests, CI and tag-driven releases. Device verification:
   [docs/DEVICE_SMOKE_TEST.md](docs/DEVICE_SMOKE_TEST.md).
 

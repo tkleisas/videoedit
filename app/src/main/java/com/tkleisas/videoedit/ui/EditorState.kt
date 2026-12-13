@@ -465,7 +465,10 @@ class EditorState(
             selectedClipId = clipId
             seekTo(insertAt.value)
             val seconds = String.format(Locale.US, "%.1f", media.duration.value / 1_000_000.0)
-            status = "Added ${media.displayName} (${seconds}s)"
+            status = buildString {
+                append("Added ${media.displayName} (${seconds}s)")
+                if (media.isHdr) append(" · HDR source: SDR preview/export")
+            }
         } else {
             status = "Could not add ${media.displayName}"
         }
@@ -532,7 +535,10 @@ class EditorState(
         selectedTrackId = overlayTrack?.id ?: newTrackId
         selectedClipId = clipId
         val seconds = String.format(Locale.US, "%.1f", media.duration.value / 1_000_000.0)
-        status = "Added PiP ${media.displayName} (${seconds}s)"
+        status = buildString {
+            append("Added PiP ${media.displayName} (${seconds}s)")
+            if (media.isHdr) append(" · HDR source: SDR preview/export")
+        }
     }
 
     /**

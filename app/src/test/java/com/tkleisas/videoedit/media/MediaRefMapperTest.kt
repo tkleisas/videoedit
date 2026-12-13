@@ -15,6 +15,7 @@ class MediaRefMapperTest {
         width: Int = 1920,
         height: Int = 1080,
         hasAudio: Boolean = true,
+        isHdr: Boolean = false,
     ) = ImportedMedia(
         uri = "content://media/1",
         displayName = name,
@@ -24,6 +25,7 @@ class MediaRefMapperTest {
         rotationDegrees = rotation,
         frameRate = fps,
         hasAudio = hasAudio,
+        isHdr = isHdr,
     )
 
     @Test
@@ -77,5 +79,11 @@ class MediaRefMapperTest {
     fun no_audio_is_preserved() {
         val ref = MediaRefMapper.toMediaRef(imported(hasAudio = false))!!
         assertEquals(false, ref.hasAudio)
+    }
+
+    @Test
+    fun hdr_flag_is_preserved() {
+        val ref = MediaRefMapper.toMediaRef(imported(isHdr = true))!!
+        assertEquals(true, ref.isHdr)
     }
 }

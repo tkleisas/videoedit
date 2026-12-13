@@ -85,8 +85,11 @@ internal fun DrawScope.drawVideoClip(
                 10.sp.toPx(),
                 true,
             )
+            val duration = clip.duration.value.let {
+                "${it / 1_000_000}.${(it / 100_000) % 10}s"
+            }
             drawText(
-                clip.duration.value.let { "${it / 1_000_000}.${(it / 100_000) % 10}s" },
+                if (clip.media.isHdr) "$duration · HDR" else duration,
                 x1 + 7.dp.toPx(),
                 top + 31.dp.toPx(),
                 Color.White.copy(alpha = 0.68f),

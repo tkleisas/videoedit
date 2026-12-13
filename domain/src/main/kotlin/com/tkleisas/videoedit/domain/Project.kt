@@ -16,6 +16,8 @@ data class MediaRef(
     val hasAudio: Boolean = true,
     /** Optional low-resolution editing proxy; export always uses [uri]. */
     val proxyUri: String? = null,
+    /** HDR/wide-gamut source; preview/export are SDR in this build. */
+    val isHdr: Boolean = false,
 ) {
     /** Aspect after rotation metadata; 16:9 when dimensions are unknown. */
     val displayAspectRatio: Float

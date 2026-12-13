@@ -2,6 +2,8 @@ package com.tkleisas.videoedit.media
 
 import android.content.Context
 import android.content.Intent
+import android.media.MediaExtractor
+import android.media.MediaFormat
 import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.provider.OpenableColumns
@@ -22,6 +24,7 @@ data class ImportedMedia(
     val rotationDegrees: Int,
     val frameRate: Double?,
     val hasAudio: Boolean,
+    val isHdr: Boolean = false,
 )
 
 object MediaRefMapper {
@@ -42,6 +45,7 @@ object MediaRefMapper {
             rotationDegrees = rotation,
             fps = fps,
             hasAudio = imported.hasAudio,
+            isHdr = imported.isHdr,
         )
     }
 
@@ -81,11 +85,46 @@ class AndroidMediaImporter(private val context: Context) {
                     ?.toDoubleOrNull(),
                 hasAudio = retriever
                     .extractMetadata(MediaMetadataRetriever.METADATA_KEY_HAS_AUDIO) == "yes",
+                isHdr = detectHdr(uri),
             )
         } catch (_: RuntimeException) {
             null
         } finally {
             retriever.release()
+        }
+    }
+
+    /**
+     * PQ/HLG transfer or BT.2020 primaries mean the source is HDR. The current
+     * compositor and encoder are SDR, so the UI warns rather than silently
+     * clipping highlights.
+     */
+    private fun detectHdr(uri: Uri): Boolean {
+        val extractor = MediaExtractor()
+        return try {
+            extractor.setDataSource(context, uri, null)
+            (0 until extractor.trackCount).any { index ->
+                val format = extractor.getTrackFormat(index)
+                val mime = format.getString(MediaFormat.KEY_MIME).orEmpty()
+                if (!mime.startsWith("video/")) return@any false
+                val transfer = if (format.containsKey(MediaFormat.KEY_COLOR_TRANSFER)) {
+                    format.getInteger(MediaFormat.KEY_COLOR_TRANSFER)
+                } else {
+                    0
+                }
+                val standard = if (format.containsKey(MediaFormat.KEY_COLOR_STANDARD)) {
+                    format.getInteger(MediaFormat.KEY_COLOR_STANDARD)
+                } else {
+                    0
+                }
+                transfer == MediaFormat.COLOR_TRANSFER_ST2084 ||
+                    transfer == MediaFormat.COLOR_TRANSFER_HLG ||
+                    standard == MediaFormat.COLOR_STANDARD_BT2020
+            }
+        } catch (_: Exception) {
+            false
+        } finally {
+            extractor.release()
         }
     }
 

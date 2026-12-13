@@ -85,7 +85,8 @@ Rules:
 - `PlaybackClockTest`: end-of-timeline stop, restart, zero duration, bad delta.
 - `TimelineWindowTest`/`TimelineGeometryTest`/`TimelineReorderGeometryTest`:
   zoom, hit testing, trim handles, target slot calculation.
-- `MediaRefMapperTest`: rotation normalisation, metadata mapping, bad input.
+- `MediaRefMapperTest`: rotation normalisation, metadata mapping, bad input,
+  HDR flag preservation.
 - `timebase_test`/`seek_policy_test` (C++): host-side rational time math,
   frame round-trip and scrub seek policy.
 - `frame_selection_test`/`source_request_test` (C++): long-GOP preroll,
