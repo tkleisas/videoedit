@@ -44,6 +44,7 @@ device, OS, clip and observed result in the PR.
 | Dip-to-white | preview at the midpoint is white with faint incoming/outgoing detail |
 | Slide preview | SLIDE LEFT at the cut shows the incoming clip on the right, outgoing on the left |
 | Slide export | 720p MP4 frame at 25.95 s shows the incoming test2 bars on the right with a clean seam |
+| Transition audio | 720p export: 0.2 s RMS around the 18 s cut is about 3 dB below the steady clip; 26 s cut is about 4 dB below |
 
 ## Procedure
 

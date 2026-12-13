@@ -56,7 +56,10 @@ Rules:
   aspect-correct native NDC matrix.
 - `AudioFadeTest`: volume/fade envelope shared by the audio mixdown.
 - `RenderPlanTest`: two-layer transition plan/progress, V2 overlay ordering,
-  transform propagation, audio-layer inclusion and duration extension.
+  transform propagation, transition audio gating, audio-layer inclusion and
+  duration extension.
+- `TransitionAudioTest`: linear gain envelope inside the transition window,
+  outgoing/incoming roles, full gain outside, and tiny durations.
 - Device transition verification: two decoders active in preview; exported
   frame at the cut is a 50/50 blend of both source patterns; wipe shows a hard
   vertical boundary; dip is black or white at the midpoint; slide places the

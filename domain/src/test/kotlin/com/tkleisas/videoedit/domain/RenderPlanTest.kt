@@ -126,6 +126,22 @@ class RenderPlanTest {
     }
 
     @Test
+    fun transition_audio_follows_clip_ranges_and_fades() {
+        val before = RenderPlanBuilder.at(project(), Micros.ofSeconds(3.9).value)
+        val outgoing = before.audioLayers.first { it.clipId == "opening" }
+        assertEquals(0.6f, outgoing.gain, 0.001f)
+        assertTrue(before.audioLayers.none { it.clipId == "market" })
+
+        val atCut = RenderPlanBuilder.at(project(), Micros.ofSeconds(4.0).value)
+        assertTrue(atCut.audioLayers.none { it.clipId == "opening" })
+        assertEquals(0.5f, atCut.audioLayers.first { it.clipId == "market" }.gain, 0.001f)
+
+        val after = RenderPlanBuilder.at(project(), Micros.ofSeconds(4.2).value)
+        assertTrue(after.audioLayers.none { it.clipId == "opening" })
+        assertEquals(0.7f, after.audioLayers.first { it.clipId == "market" }.gain, 0.001f)
+    }
+
+    @Test
     fun after_transition_only_incoming_clip_remains() {
         val plan = RenderPlanBuilder.at(project(), Micros.ofSeconds(4.5).value)
         val layer = plan.videoLayers.single()

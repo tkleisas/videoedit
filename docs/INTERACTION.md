@@ -128,8 +128,9 @@ Add a **Transform** inspector for the selected clip:
   slide-left/right and 0.3/0.5/1.0 s duration.
 - Dips clear to black or white; wipes discard on a moving boundary; slides move
   the incoming layer across the outgoing one.
-- Audio is not crossfaded yet; both clips' audio mix at full gain during the
-  visual overlap.
+- Audio follows the transition: the outgoing clip fades out before the cut and
+  the incoming clip fades in after it. Preview and export use the same gain
+  envelope.
 
 ## 6. Subtitles
 

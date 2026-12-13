@@ -1,6 +1,6 @@
 # Architecture
 
-Status: **0.10 in development**. The Compose shell, timeline model, jog
+Status: **0.11 in development**. The Compose shell, timeline model, jog
 interaction, native EGL/GLES preview, persistence, SAF import, trim, render
 plans, hardware decode, audio mixdown, transitions, PiP/overlay and MP4 export
 are in place and verified on physical phones and tablets. HDR, WebM/GIF and the
@@ -110,7 +110,10 @@ frontend or a second consumer appears.
   music), mixed by the OS.
 - Export audio is a Kotlin mixdown: each audio-track clip and embedded video
   audio is decoded to 48 kHz stereo, mixed with volume/fades, written as WAV,
-  encoded AAC-LC, and muxed with the video track. The mixdown is capped at
+  encoded AAC-LC, and muxed with the video track. Video clips meeting at a
+  transition use `TransitionAudio`: outgoing gain falls from 1 to 0 over the
+  window while incoming rises from 0 to 1, following the clips' real ranges.
+  Preview uses the same gains from the render plan. The mixdown is capped at
   10 minutes until the streaming path lands. Clip speed != 1 is not pitch/time
   stretched yet.
 - **Time:** `Micros` is an inline value class. `Fps` is rational. Frame starts
@@ -302,6 +305,7 @@ to the debug key and the workflow prints a warning.
 | 0.5 | Crossfade transitions, overlay/PiP (done), wipe/slide shaders |
 | 0.7 | Export canvas presets, dip-to-black, exported aspect presets, wipes (done); PiP/overlays (done), slide, WebM/GIF, HDR |
 | 0.10 | PiP/overlay track and V2 lane, slide transitions, dip-to-white (done); WebM/GIF, HDR, stable signing |
+| 0.11 | Transition-aware audio fades shared by preview and export (done); export foreground service, WebM/GIF, HDR |
 | 1.0 | Performance, device matrix, HDR/10-bit plan, polish, Play release |
 
 ## Known risks

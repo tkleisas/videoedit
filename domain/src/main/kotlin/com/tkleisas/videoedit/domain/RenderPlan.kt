@@ -84,10 +84,17 @@ object RenderPlanBuilder {
                         val to = track.clips.first { it.id == transition.toClipId }
                         videoLayers += from.toLayer(track, trackIndex, time, 1f - transition.progress)
                         videoLayers += to.toLayer(track, trackIndex, time, transition.progress)
-                        from.toAudioLayer(track, trackIndex, time, 1f - transition.progress)
-                            ?.let(audioLayers::add)
-                        to.toAudioLayer(track, trackIndex, time, transition.progress)
-                            ?.let(audioLayers::add)
+                        // Audio follows the clips' real timeline ranges, not the
+                        // video handle window: outgoing fades out before the cut,
+                        // incoming fades in after it.
+                        if (time >= from.start.value && time < from.end.value) {
+                            from.toAudioLayer(track, trackIndex, time, 1f - transition.progress)
+                                ?.let(audioLayers::add)
+                        }
+                        if (time >= to.start.value && time < to.end.value) {
+                            to.toAudioLayer(track, trackIndex, time, transition.progress)
+                                ?.let(audioLayers::add)
+                        }
                         activeTransition = transition
                     } else {
                         track.clips

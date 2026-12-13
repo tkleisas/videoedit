@@ -9,6 +9,8 @@ import android.net.Uri
 import android.util.Log
 import com.tkleisas.videoedit.domain.Project
 import com.tkleisas.videoedit.domain.TrackKind
+import com.tkleisas.videoedit.domain.Transition
+import com.tkleisas.videoedit.domain.TransitionAudio
 import com.tkleisas.videoedit.domain.duration
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -37,7 +39,13 @@ private const val TAG = "VideoEditMixdown"
  */
 class AudioMixdown(private val context: Context) {
 
+    private data class Fade(
+        val transition: Transition,
+        val cutUs: Long,
+    )
+
     private data class Spec(
+        val clipId: String,
         val uri: String,
         val sourceInUs: Long,
         val sourceOutUs: Long,
@@ -46,6 +54,7 @@ class AudioMixdown(private val context: Context) {
         val fadeInUs: Long,
         val fadeOutUs: Long,
         val durationUs: Long,
+        val fades: List<Fade> = emptyList(),
     )
 
     suspend fun render(project: Project, outputWav: File): Result<File> =
@@ -83,6 +92,7 @@ class AudioMixdown(private val context: Context) {
                     if (track.muted) continue
                     track.clips.forEach { clip ->
                         specs += Spec(
+                            clipId = clip.id,
                             uri = clip.media.uri,
                             sourceInUs = clip.sourceIn.value,
                             sourceOutUs = clip.sourceOut.value,
@@ -96,9 +106,22 @@ class AudioMixdown(private val context: Context) {
                 }
 
                 TrackKind.VIDEO -> {
+                    val clipStarts = track.clips.associate { it.id to it.start.value }
                     track.clips.forEach { clip ->
                         if (!clip.media.hasAudio) return@forEach
+                        val fades = project.transitions.mapNotNull { transition ->
+                            val cutUs = clipStarts[transition.toClipId]
+                                ?: return@mapNotNull null
+                            if (transition.fromClipId == clip.id ||
+                                transition.toClipId == clip.id
+                            ) {
+                                Fade(transition, cutUs)
+                            } else {
+                                null
+                            }
+                        }
                         specs += Spec(
+                            clipId = clip.id,
                             uri = clip.media.uri,
                             sourceInUs = clip.sourceIn.value,
                             sourceOutUs = clip.sourceOut.value,
@@ -107,6 +130,7 @@ class AudioMixdown(private val context: Context) {
                             fadeInUs = clip.fadeIn.value,
                             fadeOutUs = clip.fadeOut.value,
                             durationUs = clip.duration.value,
+                            fades = fades,
                         )
                     }
                 }
@@ -274,6 +298,15 @@ class AudioMixdown(private val context: Context) {
             val timelineUs = spec.timelineStartUs +
                 (frame.toDouble() / SAMPLE_RATE * 1_000_000.0).toLong()
             val endUs = spec.timelineStartUs + spec.durationUs
+            var transitionGain = 1f
+            for (fade in spec.fades) {
+                transitionGain *= TransitionAudio.gainAt(
+                    transition = fade.transition,
+                    cutUs = fade.cutUs,
+                    clipId = spec.clipId,
+                    timelineUs = timelineUs,
+                )
+            }
             val gain = AudioGain.at(
                 volume = spec.volume,
                 timelineUs = timelineUs,
@@ -281,7 +314,7 @@ class AudioMixdown(private val context: Context) {
                 endUs = endUs,
                 fadeInUs = spec.fadeInUs,
                 fadeOutUs = spec.fadeOutUs,
-            )
+            ) * transitionGain
             addSample(master, base, (pcm[frame * CHANNELS] * gain).toInt())
             addSample(master, base + 1, (pcm[frame * CHANNELS + 1] * gain).toInt())
         }
