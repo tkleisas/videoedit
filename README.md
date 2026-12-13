@@ -7,7 +7,7 @@ A local-first video editor for Android phones and tablets, built with Kotlin,
 Jetpack Compose and a native C++ GL renderer. The jog dial is a primary input:
 scrub, trim and zoom without leaving the timeline.
 
-**Status: 0.12 in development.** The adaptive Compose shell, immutable timeline
+**Status: 0.13 in development.** The adaptive Compose shell, immutable timeline
 model, undo, jog interaction, project persistence, SAF import, trim handles,
 native MediaCodec → SurfaceTexture → GL preview, audio, transitions, PiP and
 MP4 export are working on physical phones and tablets. HDR, WebM/GIF and the
@@ -109,8 +109,10 @@ git tag -a v0.1.0 -m "VideoEdit 0.1.0"
 git push origin v0.1.0
 ```
 
-Without signing secrets the release workflow falls back to a debug-signed
-APK and prints a warning. Signing secrets are listed in
+Releases are signed with the repository's stable release key, so successive
+versions install over each other. Without the signing secrets the workflow
+falls back to a debug-signed APK and prints a warning. Keystore backup and
+secret names are documented in
 [ARCHITECTURE.md](ARCHITECTURE.md#versioning-and-release).
 
 ## License

@@ -1,6 +1,6 @@
 # Architecture
 
-Status: **0.12 in development**. The Compose shell, timeline model, jog
+Status: **0.13 in development**. The Compose shell, timeline model, jog
 interaction, native EGL/GLES preview, persistence, SAF import, trim, render
 plans, hardware decode, audio mixdown, transitions, PiP/overlay and MP4 export
 are in place and verified on physical phones and tablets. HDR, WebM/GIF and the
@@ -294,8 +294,13 @@ git push origin v0.1.0
 
 The release workflow runs tests/lint, builds `app-release.apk` and
 `app-release.aab`, renames them with the version, and publishes a GitHub
-Release. Signing uses repository secrets; without them the artifact falls back
-to the debug key and the workflow prints a warning.
+Release. Signing uses the `VIDEOEDIT_KEYSTORE_BASE64`,
+`VIDEOEDIT_KEYSTORE_PASSWORD`, `VIDEOEDIT_KEY_ALIAS` and
+`VIDEOEDIT_KEY_PASSWORD` repository secrets. The release keystore is kept
+outside the repository at `~/.config/videoedit/videoedit-release.jks` with a
+mode-600 properties file; back it up separately because GitHub secrets are
+write-only. Without the secrets the build falls back to the debug key and
+prints a warning.
 
 ## Roadmap
 
@@ -309,7 +314,8 @@ to the debug key and the workflow prints a warning.
 | 0.7 | Export canvas presets, dip-to-black, exported aspect presets, wipes (done); PiP/overlays (done), slide, WebM/GIF, HDR |
 | 0.10 | PiP/overlay track and V2 lane, slide transitions, dip-to-white (done); WebM/GIF, HDR, stable signing |
 | 0.11 | Transition-aware audio fades shared by preview and export (done) |
-| 0.12 | App-scoped export controller and media-processing foreground service (done); WebM/GIF, HDR, stable signing |
+| 0.12 | App-scoped export controller and media-processing foreground service (done) |
+| 0.13 | Stable release signing via GitHub secrets (done); WebM/GIF, HDR, 1.0 polish |
 | 1.0 | Performance, device matrix, HDR/10-bit plan, polish, Play release |
 
 ## Known risks
