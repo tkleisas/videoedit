@@ -306,6 +306,7 @@ fun EditorScreen(
     LaunchedEffect(
         previewLayers.map { it.sourceUs },
         previewLayers.map { it.transform },
+        previewLayers.map { it.media.effectiveHdrKind },
         opacities,
         transition?.kind,
         transition?.progress,

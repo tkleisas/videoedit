@@ -16,6 +16,8 @@ struct CompositeLayer {
     // (TransitionKind ordinals).
     int effect = 0;
     float effectProgress = 0.f;
+    // HdrKind ordinals: 0 SDR, 1 PQ, 2 HLG, 3 BT2020.
+    int hdrKind = 0;
 };
 
 /**
@@ -74,6 +76,7 @@ private:
     GLint uOpacity_ = -1;
     GLint uEffect_ = -1;
     GLint uEffectProgress_ = -1;
+    GLint uHdrKind_ = -1;
     GLint uSubtitleTexture_ = -1;
     GLint uPatternVertexTransform_ = -1;
     GLint uVideoVertexTransform_ = -1;

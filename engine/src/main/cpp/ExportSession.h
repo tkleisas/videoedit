@@ -47,7 +47,8 @@ public:
         ASurfaceTexture* surfaceTexture,
         float aspect,
         const LayerTransform& transform,
-        bool overlay);
+        bool overlay,
+        int hdrKind);
 
     bool addTransition(
         int fromIndex,
@@ -73,6 +74,7 @@ private:
         float aspect = 16.f / 9.f;
         LayerTransform transform;
         bool overlay = false;
+        int hdrKind = 0;
     };
 
     struct ExportTransition {

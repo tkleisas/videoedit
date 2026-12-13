@@ -91,7 +91,70 @@ uniform mat4 uTransform;
 uniform float uOpacity;
 uniform int uEffect;
 uniform float uEffectProgress;
+uniform int uHdrKind;
 out vec4 outColor;
+
+vec3 pqToLinear(vec3 v) {
+    const float m1 = 2610.0 / 16384.0;
+    const float m2 = 2523.0 / 32.0;
+    const float c1 = 3424.0 / 4096.0;
+    const float c2 = 2413.0 / 128.0;
+    const float c3 = 2392.0 / 128.0;
+    vec3 p = pow(max(v, vec3(0.0)), vec3(1.0 / m2));
+    vec3 numerator = max(p - c1, vec3(0.0));
+    vec3 denominator = max(c2 - c3 * p, vec3(0.000001));
+    return pow(numerator / denominator, vec3(1.0 / m1));
+}
+
+vec3 hlgToLinear(vec3 v) {
+    const float a = 0.17883277;
+    const float b = 0.28466892;
+    const float c = 0.55991073;
+    vec3 low = v * v / 3.0;
+    vec3 high = (exp((v - c) / a) + b) / 12.0;
+    return mix(low, high, step(vec3(0.5), v));
+}
+
+vec3 linearToSrgb(vec3 c) {
+    vec3 safe = max(c, vec3(0.0));
+    return mix(
+        12.92 * safe,
+        1.055 * pow(safe, vec3(1.0 / 2.4)) - 0.055,
+        step(vec3(0.0031308), safe));
+}
+
+vec3 srgbToLinear(vec3 c) {
+    vec3 safe = max(c, vec3(0.0));
+    return mix(
+        safe / 12.92,
+        pow((safe + 0.055) / 1.055, vec3(2.4)),
+        step(vec3(0.04045), safe));
+}
+
+vec3 bt2020To709(vec3 c) {
+    const mat3 m = mat3(
+        1.6605, -0.1246, -0.0182,
+        -0.5876, 1.1329, -0.0083,
+        -0.0728, -0.1006, 1.1187);
+    return max(m * c, vec3(0.0));
+}
+
+vec3 toneMapHdr(vec3 encoded, int kind) {
+    if (kind == 1) {
+        // PQ: 1.0 is 10000 nits; 100-nit reference scales by 100.
+        vec3 linear = bt2020To709(pqToLinear(encoded) * 100.0);
+        return linearToSrgb(linear / (1.0 + linear));
+    }
+    if (kind == 2) {
+        // HLG: scene-linear decode, OOTF gamma and 1000-nit reference.
+        vec3 linear = bt2020To709(pow(hlgToLinear(encoded), vec3(1.2)) * 10.0);
+        return linearToSrgb(linear / (1.0 + linear));
+    }
+    if (kind == 3) {
+        return linearToSrgb(bt2020To709(srgbToLinear(encoded)));
+    }
+    return encoded;
+}
 
 void main() {
     vec2 uv = (uTransform * vec4(vUv, 0.0, 1.0)).xy;
@@ -108,6 +171,7 @@ void main() {
         if (uv.x > 1.0 || uv.x < 0.0) discard;
     }
     vec3 rgb = texture(uTexture, uv).rgb;
+    rgb = toneMapHdr(rgb, uHdrKind);
     outColor = vec4(rgb, uOpacity);
 }
 )GLSL";
@@ -216,6 +280,7 @@ bool GlCompositor::init() {
             uOpacity_ = glGetUniformLocation(videoProgram_, "uOpacity");
             uEffect_ = glGetUniformLocation(videoProgram_, "uEffect");
             uEffectProgress_ = glGetUniformLocation(videoProgram_, "uEffectProgress");
+            uHdrKind_ = glGetUniformLocation(videoProgram_, "uHdrKind");
             uVideoVertexTransform_ = glGetUniformLocation(videoProgram_, "uVertexTransform");
         }
     }
@@ -344,6 +409,7 @@ void GlCompositor::renderLayers(
             glUniform1f(
                 uEffectProgress_,
                 std::fmin(std::fmax(layer.effectProgress, 0.0f), 1.0f));
+            glUniform1i(uHdrKind_, layer.hdrKind);
             if (layer.textureTransform != nullptr) {
                 glUniformMatrix4fv(uTransform_, 1, GL_FALSE, layer.textureTransform);
             }

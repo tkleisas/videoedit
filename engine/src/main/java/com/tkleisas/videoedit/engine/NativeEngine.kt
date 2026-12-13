@@ -63,6 +63,10 @@ internal object NativeBridge {
 
     @JvmStatic external fun nativeSetVideoEffectB(handle: Long, kind: Int, progress: Float)
 
+    @JvmStatic external fun nativeSetVideoHdrKind(handle: Long, kind: Int)
+
+    @JvmStatic external fun nativeSetVideoHdrKindB(handle: Long, kind: Int)
+
     @JvmStatic external fun nativeSetWhiteBackground(handle: Long, white: Boolean)
 
     @JvmStatic external fun nativeSetVideoTransform(
@@ -110,6 +114,7 @@ internal object NativeBridge {
         translateX: Float,
         translateY: Float,
         overlay: Boolean,
+        hdrKind: Int,
     ): Boolean
 
     @JvmStatic external fun nativeExportAddTransition(
@@ -175,6 +180,7 @@ class ExportEngine : AutoCloseable {
         translateX: Float,
         translateY: Float,
         overlay: Boolean = false,
+        hdrKind: Int = 0,
     ): Boolean {
         if (handle == 0L) return false
         return NativeBridge.nativeExportAddClip(
@@ -193,6 +199,7 @@ class ExportEngine : AutoCloseable {
             translateX,
             translateY,
             overlay,
+            hdrKind,
         )
     }
 
@@ -346,6 +353,14 @@ class PreviewEngine {
 
     fun setVideoEffectB(kind: Int, progress: Float) = synchronized(lock) {
         if (handle != 0L) NativeBridge.nativeSetVideoEffectB(handle, kind, progress)
+    }
+
+    fun setVideoHdrKind(kind: Int) = synchronized(lock) {
+        if (handle != 0L) NativeBridge.nativeSetVideoHdrKind(handle, kind)
+    }
+
+    fun setVideoHdrKindB(kind: Int) = synchronized(lock) {
+        if (handle != 0L) NativeBridge.nativeSetVideoHdrKindB(handle, kind)
     }
 
     fun setWhiteBackground(white: Boolean) = synchronized(lock) {

@@ -8,6 +8,7 @@ import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.provider.OpenableColumns
 import com.tkleisas.videoedit.domain.Fps
+import com.tkleisas.videoedit.domain.HdrKind
 import com.tkleisas.videoedit.domain.MediaRef
 import com.tkleisas.videoedit.domain.Micros
 import kotlinx.coroutines.Dispatchers
@@ -25,6 +26,7 @@ data class ImportedMedia(
     val frameRate: Double?,
     val hasAudio: Boolean,
     val isHdr: Boolean = false,
+    val hdrKind: HdrKind = HdrKind.SDR,
 )
 
 object MediaRefMapper {
@@ -45,7 +47,8 @@ object MediaRefMapper {
             rotationDegrees = rotation,
             fps = fps,
             hasAudio = imported.hasAudio,
-            isHdr = imported.isHdr,
+            isHdr = imported.isHdr || imported.hdrKind != HdrKind.SDR,
+            hdrKind = imported.hdrKind,
         )
     }
 
@@ -66,6 +69,7 @@ class AndroidMediaImporter(private val context: Context) {
                 .extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)
                 ?.toLongOrNull() ?: 0L
             if (durationMs <= 0L) return@withContext null
+            val hdrKind = detectHdrKind(uri)
 
             ImportedMedia(
                 uri = uri.toString(),
@@ -85,7 +89,8 @@ class AndroidMediaImporter(private val context: Context) {
                     ?.toDoubleOrNull(),
                 hasAudio = retriever
                     .extractMetadata(MediaMetadataRetriever.METADATA_KEY_HAS_AUDIO) == "yes",
-                isHdr = detectHdr(uri),
+                isHdr = hdrKind != HdrKind.SDR,
+                hdrKind = hdrKind,
             )
         } catch (_: RuntimeException) {
             null
@@ -95,18 +100,18 @@ class AndroidMediaImporter(private val context: Context) {
     }
 
     /**
-     * PQ/HLG transfer or BT.2020 primaries mean the source is HDR. The current
-     * compositor and encoder are SDR, so the UI warns rather than silently
-     * clipping highlights.
+     * PQ/HLG transfer or BT.2020 primaries mean the source needs tone mapping.
+     * PQ and HLG are distinguished so the shader can use the right curve.
      */
-    private fun detectHdr(uri: Uri): Boolean {
+    private fun detectHdrKind(uri: Uri): HdrKind {
         val extractor = MediaExtractor()
         return try {
             extractor.setDataSource(context, uri, null)
-            (0 until extractor.trackCount).any { index ->
+            var kind = HdrKind.SDR
+            for (index in 0 until extractor.trackCount) {
                 val format = extractor.getTrackFormat(index)
                 val mime = format.getString(MediaFormat.KEY_MIME).orEmpty()
-                if (!mime.startsWith("video/")) return@any false
+                if (!mime.startsWith("video/")) continue
                 val transfer = if (format.containsKey(MediaFormat.KEY_COLOR_TRANSFER)) {
                     format.getInteger(MediaFormat.KEY_COLOR_TRANSFER)
                 } else {
@@ -117,12 +122,17 @@ class AndroidMediaImporter(private val context: Context) {
                 } else {
                     0
                 }
-                transfer == MediaFormat.COLOR_TRANSFER_ST2084 ||
-                    transfer == MediaFormat.COLOR_TRANSFER_HLG ||
-                    standard == MediaFormat.COLOR_STANDARD_BT2020
+                kind = when {
+                    transfer == MediaFormat.COLOR_TRANSFER_ST2084 -> HdrKind.PQ
+                    transfer == MediaFormat.COLOR_TRANSFER_HLG -> HdrKind.HLG
+                    standard == MediaFormat.COLOR_STANDARD_BT2020 -> HdrKind.BT2020
+                    else -> HdrKind.SDR
+                }
+                break
             }
+            kind
         } catch (_: Exception) {
-            false
+            HdrKind.SDR
         } finally {
             extractor.release()
         }

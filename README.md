@@ -7,7 +7,7 @@ A local-first video editor for Android phones and tablets, built with Kotlin,
 Jetpack Compose and a native C++ GL renderer. The jog dial is a primary input:
 scrub, trim and zoom without leaving the timeline.
 
-**Status: 1.0.** The adaptive Compose shell, immutable timeline model, undo,
+**Status: 1.1.** The adaptive Compose shell, immutable timeline model, undo,
 jog interaction, project persistence, SAF import, trim handles, native
 MediaCodec → SurfaceTexture → GL preview, audio, transitions, PiP/overlay and
 MP4/WebM/GIF export are working on physical phones and tablets. No network
@@ -67,8 +67,10 @@ Landscape / tablet
   854×480 (480 px short-side cap), 10 fps, fixed 256-colour palette, 15 s max,
   silent. Subtitle burn-in and PiP are included.
 - HDR sources are detected at import (PQ/HLG transfer or BT.2020 primaries),
-  tagged **HDR** on the clip and in the import status. Preview is SDR; export
-  rejects HDR clips with a clear message until tone mapping lands.
+  tagged **HDR** on the clip and in the import status. The native shader
+  tone-maps PQ/HLG/BT.2020 to SDR in preview, MP4, GIF and overlay layers, with
+  BT.2020→BT.709 conversion. 8-bit HLG and PQ clips are device-verified; true
+  10-bit HDR10 needs a device with a Main10 decoder.
 - Export is owned by an application-level controller and a media-processing
   foreground service, with an ongoing progress notification; it keeps running
   when the editor is backgrounded or the activity is recreated. Cancel from the
@@ -87,15 +89,16 @@ Landscape / tablet
   gaps.
 - Per-clip transform inspector (scale 25–400%, rotation with ±90° snaps,
   normalized X/Y), applied by the native GL renderer in preview and export.
-- 152 JVM tests including seeded property tests, native host time/seek/export/
+- 156 JVM tests including seeded property tests, native host time/seek/export/
   transform tests, CI and tag-driven releases. Device verification:
   [docs/DEVICE_SMOKE_TEST.md](docs/DEVICE_SMOKE_TEST.md).
 
 ## Known limitations
 
-- HDR (PQ/HLG/BT.2020) sources are detected and labelled, but preview/export
-  are SDR. HDR export is rejected until tone mapping lands; the RMX3760 test
-  phone also fails to decode the generated HEVC Main10 test clip.
+- HDR (PQ/HLG/BT.2020) sources are tone-mapped to SDR. The RMX3760 exposes no
+  HEVC Main10 decoder, so true 10-bit HDR10 playback/export is unverified; the
+  verified HDR path uses 8-bit HLG/PQ metadata. HLG/PQ curves are a compact
+  single-pass tone map, not a colour-managed HDR pipeline.
 - WebM is silent and only offered when the device exposes a VP9 encoder; the
   RMX3760 has none. MP4 is the fully verified path.
 - MP4 export is real-time paced to avoid encoder-surface frame drops. Output

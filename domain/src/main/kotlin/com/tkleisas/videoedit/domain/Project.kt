@@ -3,6 +3,10 @@ package com.tkleisas.videoedit.domain
 import kotlinx.serialization.Serializable
 import java.util.UUID
 
+/** Transfer/primaries of a source; [SDR] is the normal case. */
+@Serializable
+enum class HdrKind { SDR, PQ, HLG, BT2020 }
+
 /** Metadata for a video or audio asset referenced by a project. */
 @Serializable
 data class MediaRef(
@@ -16,9 +20,18 @@ data class MediaRef(
     val hasAudio: Boolean = true,
     /** Optional low-resolution editing proxy; export always uses [uri]. */
     val proxyUri: String? = null,
-    /** HDR/wide-gamut source; preview/export are SDR in this build. */
+    /** HDR/wide-gamut source; native rendering tone-maps it to SDR. */
     val isHdr: Boolean = false,
+    /** Transfer/primaries; old projects only have [isHdr], treated as PQ. */
+    val hdrKind: HdrKind = HdrKind.SDR,
 ) {
+    val effectiveHdrKind: HdrKind
+        get() = when {
+            hdrKind != HdrKind.SDR -> hdrKind
+            isHdr -> HdrKind.PQ
+            else -> HdrKind.SDR
+        }
+
     /** Aspect after rotation metadata; 16:9 when dimensions are unknown. */
     val displayAspectRatio: Float
         get() = when {

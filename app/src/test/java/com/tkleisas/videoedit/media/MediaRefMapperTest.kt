@@ -1,5 +1,6 @@
 package com.tkleisas.videoedit.media
 
+import com.tkleisas.videoedit.domain.HdrKind
 import com.tkleisas.videoedit.domain.Micros
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -16,6 +17,7 @@ class MediaRefMapperTest {
         height: Int = 1080,
         hasAudio: Boolean = true,
         isHdr: Boolean = false,
+        hdrKind: HdrKind = HdrKind.SDR,
     ) = ImportedMedia(
         uri = "content://media/1",
         displayName = name,
@@ -26,6 +28,7 @@ class MediaRefMapperTest {
         frameRate = fps,
         hasAudio = hasAudio,
         isHdr = isHdr,
+        hdrKind = hdrKind,
     )
 
     @Test
@@ -85,5 +88,15 @@ class MediaRefMapperTest {
     fun hdr_flag_is_preserved() {
         val ref = MediaRefMapper.toMediaRef(imported(isHdr = true))!!
         assertEquals(true, ref.isHdr)
+        assertEquals(HdrKind.PQ, ref.effectiveHdrKind)
+    }
+
+    @Test
+    fun hdr_kind_is_preserved() {
+        val ref = MediaRefMapper.toMediaRef(
+            imported(isHdr = true, hdrKind = HdrKind.HLG),
+        )!!
+        assertEquals(HdrKind.HLG, ref.hdrKind)
+        assertEquals(HdrKind.HLG, ref.effectiveHdrKind)
     }
 }

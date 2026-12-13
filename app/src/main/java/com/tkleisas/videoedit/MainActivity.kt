@@ -1,6 +1,10 @@
 package com.tkleisas.videoedit
 
+import android.media.MediaCodecInfo
+import android.media.MediaCodecList
+import android.media.MediaFormat
 import android.os.Bundle
+import android.util.Log
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -20,6 +24,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (BuildConfig.DEBUG) probeVideoCodecs()
         enableEdgeToEdge()
         setContent {
             VideoEditTheme {
@@ -43,5 +48,51 @@ class MainActivity : ComponentActivity() {
                 )
             }
         }
+    }
+
+    /** Debug-only codec capabilities probe; useful for HDR/10-bit triage. */
+    private fun probeVideoCodecs() {
+        runCatching {
+            val list = MediaCodecList(MediaCodecList.ALL_CODECS)
+            list.codecInfos
+                .filter { !it.isEncoder && it.supportedTypes.any { t -> t.startsWith("video/") } }
+                .forEach { info ->
+                    val profiles = if (MediaFormat.MIMETYPE_VIDEO_HEVC in info.supportedTypes) {
+                        info.getCapabilitiesForType(MediaFormat.MIMETYPE_VIDEO_HEVC)
+                            .profileLevels
+                            .joinToString { "${it.profile}/${it.level}" }
+                    } else {
+                        ""
+                    }
+                    Log.i(
+                        "VideoEditCodec",
+                        "decoder ${info.name} hw=${info.isHardwareAccelerated} " +
+                            "types=${info.supportedTypes.joinToString()} hevcProfiles=$profiles",
+                    )
+                }
+            val hevcFormat = MediaFormat.createVideoFormat(
+                MediaFormat.MIMETYPE_VIDEO_HEVC,
+                1280,
+                720,
+            ).apply {
+                setInteger(
+                    MediaFormat.KEY_PROFILE,
+                    MediaCodecInfo.CodecProfileLevel.HEVCProfileMain10,
+                )
+                setInteger(
+                    MediaFormat.KEY_LEVEL,
+                    MediaCodecInfo.CodecProfileLevel.HEVCMainTierLevel4,
+                )
+                setInteger(
+                    MediaFormat.KEY_COLOR_FORMAT,
+                    MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface,
+                )
+            }
+            val hevc10 = runCatching {
+                MediaCodecList(MediaCodecList.ALL_CODECS)
+                    .findDecoderForFormat(hevcFormat)
+            }.getOrElse { "none (${it.message})" }
+            Log.i("VideoEditCodec", "HEVC Main10 surface decoder: $hevc10")
+        }.onFailure { Log.w("VideoEditCodec", "probe failed: ${it.message}") }
     }
 }

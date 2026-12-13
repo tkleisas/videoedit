@@ -132,6 +132,14 @@ Add a **Transform** inspector for the selected clip:
   the incoming clip fades in after it. Preview and export use the same gain
   envelope.
 
+## 5d. HDR sources (implemented)
+
+- Import detects PQ, HLG or BT.2020 and tags the clip **HDR**.
+- Preview, MP4/WebM and GIF tone-map each HDR layer to SDR independently;
+  overlays/transitions keep per-layer HDR handling.
+- The 8-bit HLG/PQ path is device-verified. True 10-bit HDR10 requires a
+  Main10-capable decoder; the RMX3760 exposes none.
+
 ## 6. Subtitles
 
 - **Write in-app:** CC button opens the subtitle editor; add at playhead,

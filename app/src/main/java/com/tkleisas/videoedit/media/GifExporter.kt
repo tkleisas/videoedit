@@ -71,9 +71,6 @@ class GifExporter(private val context: Context) {
         require(durationUs <= MAX_DURATION_US) {
             "GIF export is limited to ${MAX_DURATION_US / 1_000_000} seconds"
         }
-        require(project.tracks.none { track -> track.clips.any { it.media.isHdr } }) {
-            "HDR clips need tone mapping before export; convert them to SDR first"
-        }
 
         val videoTracks = project.tracks.filter {
             it.kind == TrackKind.VIDEO && !it.hidden && it.clips.isNotEmpty()
@@ -152,6 +149,7 @@ class GifExporter(private val context: Context) {
                     translateX = preparedClip.clip.transform.translateX,
                     translateY = preparedClip.clip.transform.translateY,
                     overlay = preparedClip.overlay,
+                    hdrKind = preparedClip.clip.media.effectiveHdrKind.ordinal,
                 )
                 preparedClip.ownershipTransferred = true
                 check(added) { "Could not add ${preparedClip.clip.media.displayName}" }

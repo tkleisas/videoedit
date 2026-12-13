@@ -64,6 +64,8 @@ public:
     void setVideoTransformB(float scale, float rotationDegrees, float translateX, float translateY);
     void setVideoOpacityB(float opacity);
     void setVideoEffectB(int kind, float progress);
+    void setVideoHdrKind(int kind);
+    void setVideoHdrKindB(int kind);
     void setWhiteBackground(bool white);
 
     void setPlayheadMicros(int64_t micros);
@@ -136,6 +138,8 @@ private:
     std::atomic<float> videoOpacityB_{1.f};
     std::atomic<int> videoEffectB_{0};
     std::atomic<float> videoEffectProgressB_{0.f};
+    std::atomic<int> videoHdrKindA_{0};
+    std::atomic<int> videoHdrKindB_{0};
     std::atomic<bool> whiteBackground_{false};
     int64_t lastRequestedSourceBUs_ = -1;
 };

@@ -103,7 +103,8 @@ Java_com_tkleisas_videoedit_engine_NativeBridge_nativeExportAddClip(
     jfloat rotationDegrees,
     jfloat translateX,
     jfloat translateY,
-    jboolean overlay
+    jboolean overlay,
+    jint hdrKind
 ) {
     auto* session = reinterpret_cast<ve::ExportSession*>(handle);
     ASurfaceTexture* nativeTexture = surfaceTexture != nullptr
@@ -133,7 +134,8 @@ Java_com_tkleisas_videoedit_engine_NativeBridge_nativeExportAddClip(
         nativeTexture,
         aspect,
         transform,
-        overlay == JNI_TRUE)
+        overlay == JNI_TRUE,
+        hdrKind)
         ? JNI_TRUE
         : JNI_FALSE;
 }
@@ -355,6 +357,28 @@ Java_com_tkleisas_videoedit_engine_NativeBridge_nativeSetVideoEffectB(
 ) {
     ve::Engine* engine = engineFrom(handle);
     if (engine != nullptr) engine->setVideoEffectB(kind, progress);
+}
+
+extern "C" JNIEXPORT void JNICALL
+Java_com_tkleisas_videoedit_engine_NativeBridge_nativeSetVideoHdrKind(
+    JNIEnv*,
+    jclass,
+    jlong handle,
+    jint kind
+) {
+    ve::Engine* engine = engineFrom(handle);
+    if (engine != nullptr) engine->setVideoHdrKind(kind);
+}
+
+extern "C" JNIEXPORT void JNICALL
+Java_com_tkleisas_videoedit_engine_NativeBridge_nativeSetVideoHdrKindB(
+    JNIEnv*,
+    jclass,
+    jlong handle,
+    jint kind
+) {
+    ve::Engine* engine = engineFrom(handle);
+    if (engine != nullptr) engine->setVideoHdrKindB(kind);
 }
 
 extern "C" JNIEXPORT void JNICALL

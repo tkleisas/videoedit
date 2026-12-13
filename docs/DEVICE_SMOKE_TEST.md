@@ -49,8 +49,9 @@ device, OS, clip and observed result in the PR.
 | WebM capability | RMX3760: `video/x-vp8` and `video/x-vp9` encoder creation both returned NAME_NOT_FOUND; the export dialog disables WEBM and MP4 export still works |
 | Export cancel | started a 720p MP4 export, tapped CANCEL in the banner at 7%; status showed **Export cancelled**, the service stopped, and the destination stayed 0 bytes |
 | GIF export | 12 s project → 854×480 GIF, 10 fps, 120 frames, 1.79 MB; `ffprobe` reports gif/10 fps and no LZW errors; frame at 3 s shows video plus burnt-in subtitle |
-| HDR detection | generated 1280×720 HEVC Main10 PQ/BT.2020 clip; imported clip JSON has `isHdr=true` and the timeline shows the **HDR** label |
-| HDR export guard | exporting the PQ clip fails immediately with **HDR clips need tone mapping before export**; preview could not decode the Main10 clip on this phone |
+| HDR detection | generated 1280×720 HEVC PQ/BT.2020 clips; imported clip JSON has `isHdr=true`/`hdrKind`, and the timeline shows the **HDR** label |
+| HDR tone map | 8-bit HLG gray (128 source) previews and exports at ~155; 8-bit PQ pattern previews/exports with mapped primaries; `hdrKind` reaches the shader in preview and export |
+| HDR decode limits | codec probe lists HEVC profiles 1/4 only (Main/MainStill); the 10-bit Main10 PQ clip produced no frames on this phone |
 | Branding/guides | adaptive icon shows the teal jog ring/amber play mark; Settings → Safe-area guides draws the 90% teal rectangle over the preview |
 | Export fps | selected 24 fps on a 30 fps timeline: 1280×720, `avg_frame_rate=24/1`, 288 frames, 12.05 s |
 | Release signing | v0.20.0 release installed over the previous version without uninstalling; versionCode 2,000,000; signer `CN=VideoEdit, OU=Release, O=tkleisas, C=GR` |

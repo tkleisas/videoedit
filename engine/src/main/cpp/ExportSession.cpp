@@ -68,7 +68,8 @@ bool ExportSession::addClip(
     ASurfaceTexture* surfaceTexture,
     float aspect,
     const LayerTransform& transform,
-    bool overlay
+    bool overlay,
+    int hdrKind
 ) {
     if (fd < 0 || sourceOutUs <= sourceInUs || speed <= 0.0) {
         if (fd >= 0) ::close(fd);
@@ -84,6 +85,7 @@ bool ExportSession::addClip(
         aspect > 0.01f ? aspect : 16.f / 9.f,
         clampedLayerTransform(transform),
         overlay,
+        hdrKind,
     });
     return true;
 }
@@ -173,6 +175,9 @@ bool ExportSession::renderSource(
         source->aspect(),
         clip.transform,
         opacity,
+        0,
+        0.f,
+        clip.hdrKind,
     };
     return true;
 }

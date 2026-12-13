@@ -1,10 +1,10 @@
 # Architecture
 
-Status: **1.0**. The Compose shell, timeline model, jog interaction, native
+Status: **1.1**. The Compose shell, timeline model, jog interaction, native
 EGL/GLES preview, persistence, SAF import, trim, render plans, hardware decode,
-audio mixdown, transitions, PiP/overlay and MP4/WebM/GIF export are in place
-and verified on physical phones and tablets. HDR tone mapping, Opus/WebM audio,
-a wider device lab and the Play Store listing remain future work.
+audio mixdown, transitions, PiP/overlay, HDR tone mapping and MP4/WebM/GIF
+export are in place and verified on physical phones and tablets. Opus/WebM
+audio, a wider device lab and the Play Store listing remain future work.
 
 ## Product decisions
 
@@ -246,12 +246,14 @@ later.
   project CFR on the editing path; preserve original timing for export where
   possible.
 - **HDR/10-bit:** the importer reads `KEY_COLOR_TRANSFER` and
-  `KEY_COLOR_STANDARD`; PQ, HLG or BT.2020 tags the `MediaRef` as HDR, shows a
-  one-time import warning and an **HDR** timeline label. Preview and export are
-  SDR, so highlights may clip until a tone-mapping pass lands. HDR clips are
-  rejected by the export path with a clear message instead of risking a decoder
-  hang (the RMX3760 HEVC Main10 decoder did not deliver frames for a PQ clip);
-  tone mapping and 10-bit normalization remain later milestones.
+  `KEY_COLOR_STANDARD` into `HdrKind` (`PQ`, `HLG`, `BT2020`). Old projects
+  with only `isHdr=true` are treated as PQ. Every video layer carries its HDR
+  kind through preview and export. The fragment shader applies the PQ EOTF
+  (100-nit Reinhard reference), HLG inverse OETF + 1.2 OOTF, or BT.2020 SDR
+  transfer, converts BT.2020→BT.709 in linear light and writes sRGB. Verified
+  with 8-bit HLG/PQ clips on the RMX3760; its decoder list exposes only HEVC
+  Main/MainStill, so true 10-bit HDR10 is unverified. A heavier colour-managed
+  tone map remains future work.
 - **Proxies:** Media3 Transformer generates a 720p H.264/AAC proxy after
   importing a source whose long side exceeds 1280 px. The proxy path is stored
   on `MediaRef.proxyUri`; preview prefers it, export always reads the original.
@@ -348,7 +350,8 @@ Without the secrets the build falls back to the debug key and prints a warning.
 | 0.18 | Adaptive launcher icon and preview safe-area guides (done) |
 | 0.19 | Export fps presets (project/24/25/30) with texture reuse (done) |
 | 0.20 | Proxy cache LRU eviction (done); tone mapping, performance/device matrix, 1.0 |
-| 1.0 | Local-first feature set, export presets/containers, foreground export, GIF, signing and polish (done); HDR tone mapping, Opus/WebM audio, device lab and Play listing remain |
+| 1.0 | Local-first feature set, export presets/containers, foreground export, GIF, signing and polish (done) |
+| 1.1 | HDR PQ/HLG/BT.2020 detection and SDR tone mapping (done); Opus/WebM audio, device lab and Play listing remain |
 
 ## Known risks
 

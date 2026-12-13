@@ -36,6 +36,7 @@ class PreviewVideoBinder(private val context: Context) {
                 layer.transform.translateY,
             )
             engine.setVideoOpacity(opacities.getOrElse(0) { 1f })
+            engine.setVideoHdrKind(layer.media.effectiveHdrKind.ordinal)
         }
         layers.getOrNull(1)?.let { layer ->
             engine.setSourceTimeBMicros(layer.sourceUs)
@@ -46,6 +47,7 @@ class PreviewVideoBinder(private val context: Context) {
                 layer.transform.translateY,
             )
             engine.setVideoOpacityB(opacities.getOrElse(1) { 1f })
+            engine.setVideoHdrKindB(layer.media.effectiveHdrKind.ordinal)
         }
     }
 

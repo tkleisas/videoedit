@@ -467,7 +467,7 @@ class EditorState(
             val seconds = String.format(Locale.US, "%.1f", media.duration.value / 1_000_000.0)
             status = buildString {
                 append("Added ${media.displayName} (${seconds}s)")
-                if (media.isHdr) append(" · HDR source: SDR preview/export")
+                if (media.isHdr) append(" · ${media.effectiveHdrKind} tone-mapped to SDR")
             }
         } else {
             status = "Could not add ${media.displayName}"
@@ -537,7 +537,7 @@ class EditorState(
         val seconds = String.format(Locale.US, "%.1f", media.duration.value / 1_000_000.0)
         status = buildString {
             append("Added PiP ${media.displayName} (${seconds}s)")
-            if (media.isHdr) append(" · HDR source: SDR preview/export")
+            if (media.isHdr) append(" · ${media.effectiveHdrKind} tone-mapped to SDR")
         }
     }
 

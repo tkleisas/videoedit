@@ -208,6 +208,16 @@ void Engine::setVideoEffectB(int kind, float progress) {
     wakeRenderThread();
 }
 
+void Engine::setVideoHdrKind(int kind) {
+    videoHdrKindA_.store(kind);
+    wakeRenderThread();
+}
+
+void Engine::setVideoHdrKindB(int kind) {
+    videoHdrKindB_.store(kind);
+    wakeRenderThread();
+}
+
 void Engine::setWhiteBackground(bool white) {
     whiteBackground_.store(white);
     wakeRenderThread();
@@ -437,6 +447,9 @@ void Engine::loop() {
                             videoTranslateY_.load(),
                         },
                         videoOpacity_.load(),
+                        0,
+                        0.f,
+                        videoHdrKindA_.load(),
                     };
                 }
                 if (videoSourceB_ != nullptr && videoSourceB_->hasFrame()) {
@@ -453,6 +466,7 @@ void Engine::loop() {
                         videoOpacityB_.load(),
                         videoEffectB_.load(),
                         videoEffectProgressB_.load(),
+                        videoHdrKindB_.load(),
                     };
                 }
                 compositor_.renderLayers(
