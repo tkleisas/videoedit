@@ -1,6 +1,6 @@
 # Architecture
 
-Status: **0.14 in development**. The Compose shell, timeline model, jog
+Status: **0.15 in development**. The Compose shell, timeline model, jog
 interaction, native EGL/GLES preview, persistence, SAF import, trim, render
 plans, hardware decode, audio mixdown, transitions, PiP/overlay and MP4 export
 are in place and verified on physical phones and tablets. HDR, WebM/GIF and the
@@ -201,9 +201,11 @@ later.
   application-scoped job and progress state, while `ExportService` runs as a
   `mediaProcessing` (or `dataSync` below API 34) foreground service with an
   ongoing notification, so export survives backgrounding and activity
-  recreation. Export is real-time paced to avoid encoder-surface BufferQueue
-  drops; backpressure pacing is next. Progress is reported as rendered frames /
-  total frames.
+  recreation. The notification and the on-screen banner expose Cancel, which
+  cancels the coroutine; `VideoExporter` checks for cancellation each frame and
+  deletes its temp file in `finally`. Export is real-time paced to avoid
+  encoder-surface BufferQueue drops; backpressure pacing is next. Progress is
+  reported as rendered frames / total frames.
 - **Containers:** MP4 carries H.264/HEVC video plus AAC-LC audio. WebM uses
   `MediaMuxer`'s WebM output and VP9 video; it is silent in this build because
   Opus encoding is not wired yet. `ExportCapabilities` probes
@@ -304,8 +306,9 @@ Release. Signing uses the `VIDEOEDIT_KEYSTORE_BASE64`,
 `VIDEOEDIT_KEY_PASSWORD` repository secrets. The release keystore is kept
 outside the repository at `~/.config/videoedit/videoedit-release.jks` with a
 mode-600 properties file; back it up separately because GitHub secrets are
-write-only. Without the secrets the build falls back to the debug key and
-prints a warning.
+write-only. Local debug builds also use that key when the four environment
+variables are set, so they install over published release APKs in place.
+Without the secrets the build falls back to the debug key and prints a warning.
 
 ## Roadmap
 
@@ -321,7 +324,8 @@ prints a warning.
 | 0.11 | Transition-aware audio fades shared by preview and export (done) |
 | 0.12 | App-scoped export controller and media-processing foreground service (done) |
 | 0.13 | Stable release signing via GitHub secrets (done) |
-| 0.14 | WebM/VP9 container where an encoder exists, capability-gated (done); GIF, HDR, 1.0 polish |
+| 0.14 | WebM/VP9 container where an encoder exists, capability-gated (done) |
+| 0.15 | In-app and notification export cancellation (done); GIF, HDR, 1.0 polish |
 | 1.0 | Performance, device matrix, HDR/10-bit plan, polish, Play release |
 
 ## Known risks

@@ -7,7 +7,7 @@ A local-first video editor for Android phones and tablets, built with Kotlin,
 Jetpack Compose and a native C++ GL renderer. The jog dial is a primary input:
 scrub, trim and zoom without leaving the timeline.
 
-**Status: 0.14 in development.** The adaptive Compose shell, immutable timeline
+**Status: 0.15 in development.** The adaptive Compose shell, immutable timeline
 model, undo, jog interaction, project persistence, SAF import, trim handles,
 native MediaCodec → SurfaceTexture → GL preview, audio, transitions, PiP and
 MP4 export are working on physical phones and tablets. HDR, WebM/GIF and the
@@ -63,7 +63,8 @@ Landscape / tablet
   VP8/VP9 encoder, so it disables the option with an explanation.
 - Export is owned by an application-level controller and a media-processing
   foreground service, with an ongoing progress notification; it keeps running
-  when the editor is backgrounded or the activity is recreated.
+  when the editor is backgrounded or the activity is recreated. Cancel from the
+  notification or the on-screen progress banner.
 - Background 720p editing proxies for >1280 px sources via Media3 Transformer;
   preview prefers the proxy cache, export always reads originals.
 - Pure `RenderPlanBuilder` resolving clips, source time, fades, transitions

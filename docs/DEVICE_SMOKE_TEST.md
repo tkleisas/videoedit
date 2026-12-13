@@ -47,6 +47,7 @@ device, OS, clip and observed result in the PR.
 | Transition audio | 720p export: 0.2 s RMS around the 18 s cut is about 3 dB below the steady clip; 26 s cut is about 4 dB below |
 | Background export | started a 32 s export, pressed Home after 3 s; `dumpsys activity services` showed ExportService foreground with type `0x2000`; the 13.4 MB MP4 completed and probed at 32.04 s |
 | WebM capability | RMX3760: `video/x-vp8` and `video/x-vp9` encoder creation both returned NAME_NOT_FOUND; the export dialog disables WEBM and MP4 export still works |
+| Export cancel | started a 720p MP4 export, tapped CANCEL in the banner at 7%; status showed **Export cancelled**, the service stopped, and the destination stayed 0 bytes |
 
 ## Procedure
 

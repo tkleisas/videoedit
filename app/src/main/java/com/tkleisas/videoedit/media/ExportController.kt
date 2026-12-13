@@ -6,6 +6,7 @@ import android.util.Log
 import com.tkleisas.videoedit.domain.Project
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -33,6 +34,7 @@ object ExportController {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val busy = AtomicBoolean(false)
+    private var job: Job? = null
 
     fun start(
         context: Context,
@@ -47,7 +49,7 @@ object ExportController {
         _state.value = State(running = true, percent = 0, message = "Exporting… 0%")
         runCatching { ExportService.start(appContext) }
 
-        scope.launch {
+        job = scope.launch {
             val result = runCatching {
                 VideoExporter(appContext).export(
                     project = project,
@@ -64,25 +66,44 @@ object ExportController {
                     ExportNotifier.update(appContext, percent)
                 }.getOrThrow()
             }
-            val finished = if (result.isSuccess) {
-                State(
-                    running = false,
-                    percent = 100,
-                    message = "Exported $name",
-                    ticket = System.nanoTime(),
-                )
-            } else {
-                State(
-                    running = false,
-                    message = "Export failed: ${result.exceptionOrNull()?.message}",
-                    ticket = System.nanoTime(),
-                )
+            if (_state.value.running) {
+                _state.value = if (result.isSuccess) {
+                    State(
+                        running = false,
+                        percent = 100,
+                        message = "Exported $name",
+                        ticket = System.nanoTime(),
+                    )
+                } else {
+                    State(
+                        running = false,
+                        message = "Export failed: ${result.exceptionOrNull()?.message}",
+                        ticket = System.nanoTime(),
+                    )
+                }
             }
-            _state.value = finished
+            job = null
             ExportNotifier.cancel(appContext)
             runCatching { ExportService.stop(appContext) }
             busy.set(false)
         }
+    }
+
+    /** Cancel the running job and remove the foreground notification. */
+    fun cancel(context: Context) {
+        if (!busy.compareAndSet(true, false)) return
+        val appContext = context.applicationContext
+        job?.cancel()
+        job = null
+        if (_state.value.running) {
+            _state.value = State(
+                running = false,
+                message = "Export cancelled",
+                ticket = System.nanoTime(),
+            )
+        }
+        ExportNotifier.cancel(appContext)
+        runCatching { ExportService.stop(appContext) }
     }
 
     /** Clear a completed status once the UI has shown it. */

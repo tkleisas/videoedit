@@ -70,6 +70,12 @@ android {
     }
 
     buildTypes {
+        debug {
+            // When the local release key is exported, sign debug builds with it
+            // too so they can install over GitHub release APKs in place.
+            signingConfig = signingConfigs.findByName("release")
+                ?: signingConfigs.getByName("debug")
+        }
         release {
             isMinifyEnabled = false
             proguardFiles(

@@ -19,6 +19,10 @@ class ExportService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (intent?.action == ACTION_CANCEL) {
+            ExportController.cancel(this)
+            return START_NOT_STICKY
+        }
         val percent = intent?.getIntExtra(EXTRA_PERCENT, -1) ?: -1
         val notification = ExportNotifier.build(this, percent)
         val type = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
@@ -38,6 +42,7 @@ class ExportService : Service() {
 
     companion object {
         const val EXTRA_PERCENT = "percent"
+        const val ACTION_CANCEL = "com.tkleisas.videoedit.action.CANCEL_EXPORT"
 
         fun start(context: Context, percent: Int = -1) {
             val intent = Intent(context, ExportService::class.java)

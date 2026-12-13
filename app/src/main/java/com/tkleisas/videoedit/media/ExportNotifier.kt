@@ -49,6 +49,12 @@ object ExportNotifier {
             intent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
+        val cancel = PendingIntent.getService(
+            context,
+            1,
+            Intent(context, ExportService::class.java).setAction(ExportService.ACTION_CANCEL),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
         val text = if (percent in 0..100) "$percent%" else "Preparing…"
         return NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_stat_export)
@@ -58,6 +64,7 @@ object ExportNotifier {
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setContentIntent(pending)
+            .addAction(R.drawable.ic_stat_export, "Cancel", cancel)
             .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
             .build()
     }
