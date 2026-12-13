@@ -35,6 +35,14 @@ internal object NativeBridge {
 
     @JvmStatic external fun nativeSetSourceTimeMicros(handle: Long, micros: Long)
 
+    @JvmStatic external fun nativeSetVideoTransform(
+        handle: Long,
+        scale: Float,
+        rotationDegrees: Float,
+        translateX: Float,
+        translateY: Float,
+    )
+
     @JvmStatic external fun nativeSetPlayheadMicros(handle: Long, micros: Long)
 
     @JvmStatic external fun nativeSetDurationMicros(handle: Long, micros: Long)
@@ -67,6 +75,10 @@ internal object NativeBridge {
         speed: Double,
         surfaceTexture: SurfaceTexture,
         aspect: Float,
+        scale: Float,
+        rotationDegrees: Float,
+        translateX: Float,
+        translateY: Float,
     ): Boolean
 
     @JvmStatic external fun nativeExportRenderFrame(
@@ -116,6 +128,10 @@ class ExportEngine : AutoCloseable {
         speed: Double,
         surfaceTexture: SurfaceTexture,
         aspect: Float,
+        scale: Float,
+        rotationDegrees: Float,
+        translateX: Float,
+        translateY: Float,
     ): Boolean {
         if (handle == 0L) return false
         return NativeBridge.nativeExportAddClip(
@@ -129,6 +145,10 @@ class ExportEngine : AutoCloseable {
             speed,
             surfaceTexture,
             aspect,
+            scale,
+            rotationDegrees,
+            translateX,
+            translateY,
         )
     }
 
@@ -200,6 +220,23 @@ class PreviewEngine {
 
     fun setSourceTimeMicros(micros: Long) = synchronized(lock) {
         if (handle != 0L) NativeBridge.nativeSetSourceTimeMicros(handle, micros)
+    }
+
+    fun setVideoTransform(
+        scale: Float,
+        rotationDegrees: Float,
+        translateX: Float,
+        translateY: Float,
+    ) = synchronized(lock) {
+        if (handle != 0L) {
+            NativeBridge.nativeSetVideoTransform(
+                handle,
+                scale,
+                rotationDegrees,
+                translateX,
+                translateY,
+            )
+        }
     }
 
     fun setPlayheadMicros(micros: Long) = synchronized(lock) {

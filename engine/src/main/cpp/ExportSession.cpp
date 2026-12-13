@@ -66,7 +66,8 @@ bool ExportSession::addClip(
     int64_t sourceOutUs,
     double speed,
     ASurfaceTexture* surfaceTexture,
-    float aspect
+    float aspect,
+    const LayerTransform& transform
 ) {
     if (fd < 0 || sourceOutUs <= sourceInUs || speed <= 0.0) {
         if (fd >= 0) ::close(fd);
@@ -80,6 +81,7 @@ bool ExportSession::addClip(
         fdLength,
         surfaceTexture,
         aspect > 0.01f ? aspect : 16.f / 9.f,
+        clampedLayerTransform(transform),
     });
     return true;
 }
@@ -177,7 +179,8 @@ bool ExportSession::renderFrame(int64_t timeUs, int64_t presentationTimeNs) {
                     source_->texture(),
                     source_->transform(),
                     source_->aspect(),
-                    true);
+                    true,
+                    clip.transform);
             }
         }
         if (!rendered) {

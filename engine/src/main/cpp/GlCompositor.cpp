@@ -13,11 +13,12 @@ namespace {
 constexpr const char* kTag = "VideoEditGl";
 
 constexpr const char* kVertexShader = R"GLSL(#version 300 es
+uniform mat4 uVertexTransform;
 out vec2 vUv;
 void main() {
     vec2 p = vec2(float((gl_VertexID << 1) & 2), float(gl_VertexID & 2));
     vUv = p;
-    gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0);
+    gl_Position = uVertexTransform * vec4(p * 2.0 - 1.0, 0.0, 1.0);
 }
 )GLSL";
 
@@ -189,18 +190,21 @@ bool GlCompositor::init() {
     uPlayhead_ = glGetUniformLocation(patternProgram_, "uPlayhead");
     uAspect_ = glGetUniformLocation(patternProgram_, "uAspect");
     uPlaying_ = glGetUniformLocation(patternProgram_, "uPlaying");
+    uPatternVertexTransform_ = glGetUniformLocation(patternProgram_, "uVertexTransform");
 
     if (hasExternalTextureSupport()) {
         videoProgram_ = linkProgram(kVertexShader, kVideoFragmentShader);
         if (videoProgram_ != 0) {
             uTexture_ = glGetUniformLocation(videoProgram_, "uTexture");
             uTransform_ = glGetUniformLocation(videoProgram_, "uTransform");
+            uVideoVertexTransform_ = glGetUniformLocation(videoProgram_, "uVertexTransform");
         }
     }
 
     subtitleProgram_ = linkProgram(kVertexShader, kSubtitleFragmentShader);
     if (subtitleProgram_ != 0) {
         uSubtitleTexture_ = glGetUniformLocation(subtitleProgram_, "uSubtitle");
+        uSubtitleVertexTransform_ = glGetUniformLocation(subtitleProgram_, "uVertexTransform");
     }
 
     glGenVertexArrays(1, &vao_);
@@ -239,7 +243,8 @@ void GlCompositor::render(
     GLuint videoTexture,
     const float* videoTransform,
     float videoAspect,
-    bool hasVideo
+    bool hasVideo,
+    const LayerTransform& layerTransform
 ) {
     if (patternProgram_ == 0 || width <= 0 || height <= 0) return;
 
@@ -278,6 +283,9 @@ void GlCompositor::render(
         if (videoTransform != nullptr) {
             glUniformMatrix4fv(uTransform_, 1, GL_FALSE, videoTransform);
         }
+        float layerMatrix[16]{};
+        buildLayerMatrix(layerTransform, projectAspect, layerMatrix);
+        glUniformMatrix4fv(uVideoVertexTransform_, 1, GL_FALSE, layerMatrix);
         glBindVertexArray(vao_);
         glDrawArrays(GL_TRIANGLES, 0, 3);
         glBindVertexArray(0);
@@ -288,6 +296,13 @@ void GlCompositor::render(
 
     glViewport(px, py, pw, ph);
     glUseProgram(patternProgram_);
+    const float identity[16] = {
+        1.f, 0.f, 0.f, 0.f,
+        0.f, 1.f, 0.f, 0.f,
+        0.f, 0.f, 1.f, 0.f,
+        0.f, 0.f, 0.f, 1.f,
+    };
+    glUniformMatrix4fv(uPatternVertexTransform_, 1, GL_FALSE, identity);
     glUniform1f(uPlayhead_, std::fmin(std::fmax(playhead, 0.0f), 1.0f));
     glUniform1f(uAspect_, projectAspect > 0.01f ? projectAspect : 16.0f / 9.0f);
     glUniform1f(uPlaying_, playing ? 1.0f : 0.0f);
@@ -316,6 +331,13 @@ void GlCompositor::renderSubtitle(
     // Canvas ARGB_8888 is premultiplied.
     glBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
     glUseProgram(subtitleProgram_);
+    const float identity[16] = {
+        1.f, 0.f, 0.f, 0.f,
+        0.f, 1.f, 0.f, 0.f,
+        0.f, 0.f, 1.f, 0.f,
+        0.f, 0.f, 0.f, 1.f,
+    };
+    glUniformMatrix4fv(uSubtitleVertexTransform_, 1, GL_FALSE, identity);
     glActiveTexture(GL_TEXTURE0);
     glBindTexture(GL_TEXTURE_2D, texture);
     glUniform1i(uSubtitleTexture_, 0);

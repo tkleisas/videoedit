@@ -89,7 +89,7 @@ visible, direct controls:
 - The ZOOM jog mode remains for hardware-like operation.
 - Ruler step and clip labels adapt to the visible duration.
 
-## 5. Clip transforms (next)
+## 5. Clip transforms (implemented)
 
 Add a **Transform** inspector for the selected clip:
 

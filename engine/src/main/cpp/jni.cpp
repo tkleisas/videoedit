@@ -98,7 +98,11 @@ Java_com_tkleisas_videoedit_engine_NativeBridge_nativeExportAddClip(
     jlong sourceOutUs,
     jdouble speed,
     jobject surfaceTexture,
-    jfloat aspect
+    jfloat aspect,
+    jfloat scale,
+    jfloat rotationDegrees,
+    jfloat translateX,
+    jfloat translateY
 ) {
     auto* session = reinterpret_cast<ve::ExportSession*>(handle);
     ASurfaceTexture* nativeTexture = surfaceTexture != nullptr
@@ -111,6 +115,12 @@ Java_com_tkleisas_videoedit_engine_NativeBridge_nativeExportAddClip(
         return JNI_FALSE;
     }
 
+    const ve::LayerTransform transform{
+        scale,
+        rotationDegrees,
+        translateX,
+        translateY,
+    };
     return session->addClip(
         fd,
         fdOffset,
@@ -120,7 +130,8 @@ Java_com_tkleisas_videoedit_engine_NativeBridge_nativeExportAddClip(
         sourceOutUs,
         speed,
         nativeTexture,
-        aspect)
+        aspect,
+        transform)
         ? JNI_TRUE
         : JNI_FALSE;
 }
@@ -230,6 +241,22 @@ Java_com_tkleisas_videoedit_engine_NativeBridge_nativeSetSourceTimeMicros(
 ) {
     ve::Engine* engine = engineFrom(handle);
     if (engine != nullptr) engine->setSourceTimeMicros(micros);
+}
+
+extern "C" JNIEXPORT void JNICALL
+Java_com_tkleisas_videoedit_engine_NativeBridge_nativeSetVideoTransform(
+    JNIEnv*,
+    jclass,
+    jlong handle,
+    jfloat scale,
+    jfloat rotationDegrees,
+    jfloat translateX,
+    jfloat translateY
+) {
+    ve::Engine* engine = engineFrom(handle);
+    if (engine != nullptr) {
+        engine->setVideoTransform(scale, rotationDegrees, translateX, translateY);
+    }
 }
 
 extern "C" JNIEXPORT void JNICALL

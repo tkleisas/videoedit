@@ -15,6 +15,8 @@ import com.tkleisas.videoedit.domain.Project
 import com.tkleisas.videoedit.domain.SubtitleCue
 import com.tkleisas.videoedit.domain.SubtitleStyle
 import com.tkleisas.videoedit.domain.Track
+import com.tkleisas.videoedit.domain.Transform
+import com.tkleisas.videoedit.domain.clamped
 import com.tkleisas.videoedit.domain.TrackKind
 import com.tkleisas.videoedit.domain.UndoStack
 import com.tkleisas.videoedit.domain.addSubtitleCue
@@ -28,6 +30,7 @@ import com.tkleisas.videoedit.domain.reorderClipBy
 import com.tkleisas.videoedit.domain.splitClip
 import com.tkleisas.videoedit.domain.track
 import com.tkleisas.videoedit.domain.trimClipIn
+import com.tkleisas.videoedit.domain.updateClip
 import com.tkleisas.videoedit.domain.trimClipOut
 import com.tkleisas.videoedit.domain.updateSubtitleCue
 import com.tkleisas.videoedit.domain.withTrack
@@ -242,6 +245,17 @@ class EditorState(
 
     fun changeZoom(value: Float) {
         zoom = value.coerceIn(1f, 12f)
+    }
+
+    fun updateSelectedTransform(transform: Transform) {
+        val trackId = selectedTrackId ?: return
+        val clipId = selectedClipId ?: return
+        edit {
+            it.updateClip(trackId, clipId) { clip ->
+                clip.copy(transform = transform.clamped())
+            }
+        }
+        status = "Transform updated"
     }
 
     fun selectClip(trackId: String, clipId: String) {

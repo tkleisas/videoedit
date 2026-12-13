@@ -53,8 +53,10 @@ Landscape / tablet
 - Settings dialog (full screen, keep screen on, jog haptics), timeline
   −/+ and pinch zoom, hold-to-boost ×10/×100/×1000 jog rates, and free
   frame-by-frame clip nudges that preserve gaps.
-- 120 JVM tests including seeded property tests, native host time/seek/export
-  tests, CI and tag-driven releases. Device verification:
+- Per-clip transform inspector (scale 25–400%, rotation with ±90° snaps,
+  normalized X/Y), applied by the native GL renderer in preview and export.
+- 124 JVM tests including seeded property tests, native host time/seek/export/
+  transform tests, CI and tag-driven releases. Device verification:
   [docs/DEVICE_SMOKE_TEST.md](docs/DEVICE_SMOKE_TEST.md).
 
 ## Build

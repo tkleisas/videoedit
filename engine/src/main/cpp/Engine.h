@@ -48,6 +48,7 @@ public:
 
     void clearVideoSource();
     void setSourceTimeMicros(int64_t micros);
+    void setVideoTransform(float scale, float rotationDegrees, float translateX, float translateY);
 
     void setPlayheadMicros(int64_t micros);
     void setDurationMicros(int64_t micros);
@@ -98,6 +99,10 @@ private:
     SourceRequestPolicy sourceRequests_;
     std::unique_ptr<VideoSource> videoSource_;
     std::atomic<int64_t> sourceTimeUs_{0};
+    std::atomic<float> videoScale_{1.f};
+    std::atomic<float> videoRotation_{0.f};
+    std::atomic<float> videoTranslateX_{0.f};
+    std::atomic<float> videoTranslateY_{0.f};
     int64_t lastRequestedSourceUs_ = -1;
 };
 

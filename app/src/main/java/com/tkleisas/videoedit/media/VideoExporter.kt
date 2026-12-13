@@ -155,6 +155,10 @@ class VideoExporter(private val context: Context) {
                     speed = preparedClip.clip.speed,
                     surfaceTexture = preparedClip.surfaceTexture,
                     aspect = preparedClip.clip.media.displayAspectRatio,
+                    scale = preparedClip.clip.transform.scale,
+                    rotationDegrees = preparedClip.clip.transform.rotationDegrees,
+                    translateX = preparedClip.clip.transform.translateX,
+                    translateY = preparedClip.clip.transform.translateY,
                 )
                 // The native side owns the fd whether addClip succeeded or failed.
                 preparedClip.ownershipTransferred = true

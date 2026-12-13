@@ -52,6 +52,8 @@ Rules:
 - `MoveClipTest`: free frame moves, gap preservation, neighbour clamping,
   source preservation and transition cleanup.
 - `JogMathTest`: rate multipliers, fine-mode override and velocity curves.
+- `TransformMathTest`/`layer_transform_test`: domain clamps, rotation snaps,
+  aspect-correct native NDC matrix.
 - `SrtParserTest`: standard/BOM/CRLF/dot-ms SRT, multiline text, malformed
   blocks, ordering.
 - `SubtitleOpsTest`/`SubtitlePlanTest`: cue add/update/delete/sorting and

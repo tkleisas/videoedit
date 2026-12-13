@@ -4,6 +4,7 @@ import android.graphics.Paint
 import android.graphics.Typeface
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.rememberTransformableState
@@ -14,12 +15,10 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -29,6 +28,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.clipRect
@@ -39,6 +39,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.tkleisas.videoedit.domain.Track
@@ -56,6 +57,7 @@ private val GutterWidth = 56.dp
 fun TimelinePanel(
     state: EditorState,
     onOpenSubtitles: () -> Unit,
+    onOpenTransform: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val colors = MaterialTheme.colorScheme
@@ -84,7 +86,7 @@ fun TimelinePanel(
     val boldTypeface = remember { Typeface.create("sans-serif-medium", Typeface.BOLD) }
 
     Column(modifier.background(colors.surface)) {
-        TimelineHeader(state, colors, onOpenSubtitles)
+        TimelineHeader(state, colors, onOpenSubtitles, onOpenTransform)
         Box(Modifier.fillMaxWidth().height(1.dp).background(colors.outline.copy(alpha = 0.4f)))
         Canvas(
             modifier = Modifier
@@ -347,10 +349,40 @@ fun TimelinePanel(
 }
 
 @Composable
+private fun HeaderAction(
+    label: String,
+    enabled: Boolean = true,
+    onClick: () -> Unit,
+) {
+    val colors = MaterialTheme.colorScheme
+    Box(
+        modifier = Modifier
+            .height(24.dp)
+            .clip(RoundedCornerShape(4.dp))
+            .background(
+                if (enabled) colors.surfaceVariant.copy(alpha = 0.45f)
+                else Color.Transparent,
+            )
+            .clickable(enabled = enabled, onClick = onClick)
+            .padding(horizontal = 6.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = label,
+            color = if (enabled) colors.onSurfaceVariant else colors.outline,
+            fontSize = 9.sp,
+            fontFamily = FontFamily.Monospace,
+            maxLines = 1,
+        )
+    }
+}
+
+@Composable
 private fun TimelineHeader(
     state: EditorState,
     colors: androidx.compose.material3.ColorScheme,
     onOpenSubtitles: () -> Unit,
+    onOpenTransform: () -> Unit,
 ) {
     Row(
         modifier = Modifier
@@ -378,52 +410,29 @@ private fun TimelineHeader(
             modifier = Modifier.weight(1f),
         )
         if (state.selectedClipId != null) {
-            TextButton(
-                onClick = { state.moveSelectedBy(-1) },
-                contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp),
-                modifier = Modifier.height(28.dp),
-            ) {
-                Text("◀ MOVE", fontSize = 8.sp, fontFamily = FontFamily.Monospace)
-            }
-            TextButton(
-                onClick = { state.moveSelectedBy(1) },
-                contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp),
-                modifier = Modifier.height(28.dp),
-            ) {
-                Text("MOVE ▶", fontSize = 8.sp, fontFamily = FontFamily.Monospace)
-            }
-            Spacer(Modifier.width(6.dp))
+            HeaderAction("◀ MOVE") { state.moveSelectedBy(-1) }
+            HeaderAction("MOVE ▶") { state.moveSelectedBy(1) }
+            HeaderAction("XF", onClick = onOpenTransform)
+            Spacer(Modifier.width(2.dp))
         }
-        TextButton(
-            onClick = onOpenSubtitles,
-            contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp),
-            modifier = Modifier.height(28.dp),
-        ) {
-            Text("CC", fontSize = 9.sp, fontFamily = FontFamily.Monospace)
-        }
-        Spacer(Modifier.width(4.dp))
-        TextButton(
-            onClick = { state.changeZoom(state.zoom / 1.5f) },
+        HeaderAction("CC", onClick = onOpenSubtitles)
+        Spacer(Modifier.width(2.dp))
+        HeaderAction(
+            label = "−",
             enabled = state.zoom > 1f,
-            contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp),
-            modifier = Modifier.height(28.dp),
-        ) {
-            Text("−", fontSize = 13.sp, fontFamily = FontFamily.Monospace)
-        }
+            onClick = { state.changeZoom(state.zoom / 1.5f) },
+        )
         Text(
             text = String.format(Locale.US, "%.1f×", state.zoom),
             color = colors.secondary,
             fontSize = 10.sp,
             fontFamily = FontFamily.Monospace,
         )
-        TextButton(
-            onClick = { state.changeZoom(state.zoom * 1.5f) },
+        HeaderAction(
+            label = "+",
             enabled = state.zoom < 12f,
-            contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp),
-            modifier = Modifier.height(28.dp),
-        ) {
-            Text("+", fontSize = 13.sp, fontFamily = FontFamily.Monospace)
-        }
+            onClick = { state.changeZoom(state.zoom * 1.5f) },
+        )
         Spacer(Modifier.width(8.dp))
         Text(
             text = state.project.fps.timecode(state.playheadUs),

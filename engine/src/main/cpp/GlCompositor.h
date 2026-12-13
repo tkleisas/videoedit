@@ -2,6 +2,8 @@
 
 #include <GLES3/gl3.h>
 
+#include "core/LayerTransform.h"
+
 namespace ve {
 
 /**
@@ -29,7 +31,8 @@ public:
         GLuint videoTexture,
         const float* videoTransform,
         float videoAspect,
-        bool hasVideo);
+        bool hasVideo,
+        const LayerTransform& layerTransform);
 
     /** Composite a full-canvas RGBA subtitle texture with alpha blending. */
     void renderSubtitle(int width, int height, float projectAspect, GLuint texture);
@@ -45,6 +48,9 @@ private:
     GLint uTexture_ = -1;
     GLint uTransform_ = -1;
     GLint uSubtitleTexture_ = -1;
+    GLint uPatternVertexTransform_ = -1;
+    GLint uVideoVertexTransform_ = -1;
+    GLint uSubtitleVertexTransform_ = -1;
 };
 
 }  // namespace ve

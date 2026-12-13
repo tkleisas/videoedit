@@ -28,6 +28,8 @@ device, OS, clip and observed result in the PR.
 | Settings | full-screen toggle hid system bars and persisted; keep-screen-on and haptics toggles present |
 | Zoom | header + reached 3.4×; ruler changed to 0.5 s increments; tap/drag seek still worked |
 | Free nudge | MOVE jog mode moved the last clip +1 frame and showed **Moved +1f** |
+| Transform | set scale 150%, rotation 86°, Y −70%; preview rotated/offset immediately |
+| Transform export | 18 s 540-frame H.264 export; frame at 14 s shows the same rotated/scaled video |
 
 ## Procedure
 

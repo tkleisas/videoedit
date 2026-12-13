@@ -45,7 +45,8 @@ public:
         int64_t sourceOutUs,
         double speed,
         ASurfaceTexture* surfaceTexture,
-        float aspect);
+        float aspect,
+        const LayerTransform& transform);
 
     bool renderFrame(int64_t timeUs, int64_t presentationTimeNs);
     bool setSubtitlePixels(const uint8_t* pixels, int width, int height);
@@ -60,6 +61,7 @@ private:
         int64_t fdLength = 0;
         ASurfaceTexture* surfaceTexture = nullptr;
         float aspect = 16.f / 9.f;
+        LayerTransform transform;
     };
 
     bool activateClip(int index);

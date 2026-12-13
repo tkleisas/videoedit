@@ -115,6 +115,10 @@ frontend or a second consumer appears.
   stored outside the project and does not participate in undo.
 - **Timeline zoom:** 1×–12×, via header −/+, pinch or the ZOOM jog mode; the
   window follows the playhead and zoom is UI-only.
+- **Transforms:** per-clip scale/rotation/translation live in the normalized
+  `Transform` model. The native `core/LayerTransform.h` builds an
+  aspect-correct NDC matrix consumed by the GL vertex shader in preview and
+  export; domain and native clamps match (25–400%, ±180°, translation ±1).
 - **Undo:** `UndoStack<Project>` with a 100-snapshot default. Every edit goes
   through `EditorState.edit`, which records the pre-edit value and clamps the
   playhead.
@@ -268,7 +272,7 @@ to the debug key and the workflow prints a warning.
 |---|---|
 | 0.1 | Scaffold, model, jog, timeline, native EGL test pattern, CI/CD, tests |
 | 0.2 | Import + metadata, persistence, trim gestures, render plan, native decode/scrub (verified on device) |
-| 0.3 | Clip reorder, audio/SRT import, subtitle editor+burn-in, video-only export, settings, zoom, frame nudge, rate modifiers (done); transforms, audio playback/mix, proxies, transitions next |
+| 0.3 | Clip reorder, audio/SRT import, subtitle editor+burn-in, video-only export, settings, zoom, frame nudge, rate modifiers, transforms (done); audio playback/mix, proxies, transitions next |
 | 0.4 | Audio track, waveform, gain/fades, AAC mux, A/V sync |
 | 0.5 | Transitions and overlay/PiP, transform inspector |
 | 0.6 | Subtitle import/edit/burn-in, export presets (9:16, 1:1, 4:5) |

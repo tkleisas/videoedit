@@ -112,6 +112,19 @@ void Engine::setSourceTimeMicros(int64_t micros) {
     wakeRenderThread();
 }
 
+void Engine::setVideoTransform(
+    float scale,
+    float rotationDegrees,
+    float translateX,
+    float translateY
+) {
+    videoScale_.store(scale);
+    videoRotation_.store(rotationDegrees);
+    videoTranslateX_.store(translateX);
+    videoTranslateY_.store(translateY);
+    wakeRenderThread();
+}
+
 void Engine::releasePendingVideoLocked() {
     if (!pendingVideo_.has_value()) return;
     PendingVideo& pending = *pendingVideo_;
@@ -258,6 +271,12 @@ void Engine::loop() {
                     videoSource_->updateTexture();
                     textureUpdatePending = videoSource_->textureUpdatePending();
                 }
+                const LayerTransform layerTransform{
+                    videoScale_.load(),
+                    videoRotation_.load(),
+                    videoTranslateX_.load(),
+                    videoTranslateY_.load(),
+                };
 
                 const int64_t duration = std::max<int64_t>(durationUs_.load(), 1);
                 const float playhead = static_cast<float>(playheadUs_.load()) /
@@ -272,7 +291,8 @@ void Engine::loop() {
                     hasVideo ? videoSource_->texture() : 0,
                     hasVideo ? videoSource_->transform() : nullptr,
                     videoSource_ != nullptr ? videoSource_->aspect() : 0.f,
-                    hasVideo
+                    hasVideo,
+                    layerTransform
                 );
                 egl_.swapBuffers();
                 if (!loggedFirstFrame_) {

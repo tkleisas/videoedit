@@ -73,6 +73,7 @@ fun EditorScreen(
     val scope = rememberCoroutineScope()
     var exporting by remember { mutableStateOf(false) }
     var subtitleEditorOpen by remember { mutableStateOf(false) }
+    var transformDialogOpen by remember { mutableStateOf(false) }
     var settingsOpen by remember { mutableStateOf(false) }
 
     LaunchedEffect(settings.fullScreen) {
@@ -251,6 +252,16 @@ fun EditorScreen(
         activeVideo?.let { engine.setSourceTimeMicros(it.sourceUs) }
     }
 
+    LaunchedEffect(activeVideo?.clipId, activeVideo?.transform) {
+        val transform = activeVideo?.transform ?: com.tkleisas.videoedit.domain.Transform()
+        engine.setVideoTransform(
+            scale = transform.scale,
+            rotationDegrees = transform.rotationDegrees,
+            translateX = transform.translateX,
+            translateY = transform.translateY,
+        )
+    }
+
     LaunchedEffect(state.playing) {
         if (!state.playing) return@LaunchedEffect
         var last = withFrameNanos { it }
@@ -296,6 +307,7 @@ fun EditorScreen(
                     videoSourceName = decodedVideoName,
                     subtitles = renderPlan.subtitles,
                     onOpenSubtitles = { subtitleEditorOpen = true },
+                    onOpenTransform = { transformDialogOpen = true },
                     haptics = settings.haptics,
                     modifier = Modifier.weight(1f),
                 )
@@ -306,6 +318,7 @@ fun EditorScreen(
                     videoSourceName = decodedVideoName,
                     subtitles = renderPlan.subtitles,
                     onOpenSubtitles = { subtitleEditorOpen = true },
+                    onOpenTransform = { transformDialogOpen = true },
                     haptics = settings.haptics,
                     modifier = Modifier.weight(1f),
                 )
@@ -316,6 +329,12 @@ fun EditorScreen(
             SubtitleEditorDialog(
                 state = state,
                 onDismiss = { subtitleEditorOpen = false },
+            )
+        }
+        if (transformDialogOpen) {
+            TransformDialog(
+                state = state,
+                onDismiss = { transformDialogOpen = false },
             )
         }
         if (settingsOpen) {
@@ -359,6 +378,7 @@ private fun WideEditor(
     videoSourceName: String?,
     subtitles: List<com.tkleisas.videoedit.domain.SubtitleLayer>,
     onOpenSubtitles: () -> Unit,
+    onOpenTransform: () -> Unit,
     haptics: Boolean,
     modifier: Modifier,
 ) {
@@ -383,6 +403,7 @@ private fun WideEditor(
         TimelinePanel(
             state = state,
             onOpenSubtitles = onOpenSubtitles,
+            onOpenTransform = onOpenTransform,
             modifier = Modifier.weight(0.56f).fillMaxWidth(),
         )
     }
@@ -395,6 +416,7 @@ private fun PortraitEditor(
     videoSourceName: String?,
     subtitles: List<com.tkleisas.videoedit.domain.SubtitleLayer>,
     onOpenSubtitles: () -> Unit,
+    onOpenTransform: () -> Unit,
     haptics: Boolean,
     modifier: Modifier,
 ) {
@@ -419,6 +441,7 @@ private fun PortraitEditor(
         TimelinePanel(
             state = state,
             onOpenSubtitles = onOpenSubtitles,
+            onOpenTransform = onOpenTransform,
             modifier = Modifier.weight(1f).fillMaxWidth(),
         )
     }

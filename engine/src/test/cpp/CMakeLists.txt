@@ -42,3 +42,9 @@ target_include_directories(
     export_timeline_test PRIVATE
     "${CMAKE_CURRENT_SOURCE_DIR}/../../main/cpp")
 add_test(NAME export_timeline COMMAND export_timeline_test)
+
+add_executable(layer_transform_test layer_transform_test.cpp)
+target_include_directories(
+    layer_transform_test PRIVATE
+    "${CMAKE_CURRENT_SOURCE_DIR}/../../main/cpp")
+add_test(NAME layer_transform COMMAND layer_transform_test)
