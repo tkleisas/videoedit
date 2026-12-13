@@ -1,6 +1,6 @@
 # Architecture
 
-Status: **0.19 in development**. The Compose shell, timeline model, jog
+Status: **0.20 in development**. The Compose shell, timeline model, jog
 interaction, native EGL/GLES preview, persistence, SAF import, trim, render
 plans, hardware decode, audio mixdown, transitions, PiP/overlay and MP4 export
 are in place and verified on physical phones and tablets. HDR, WebM/GIF and the
@@ -256,8 +256,10 @@ later.
 - **Proxies:** Media3 Transformer generates a 720p H.264/AAC proxy after
   importing a source whose long side exceeds 1280 px. The proxy path is stored
   on `MediaRef.proxyUri`; preview prefers it, export always reads the original.
-  Files live in `cacheDir/proxies`, keyed by SHA-256 of the URI. LRU eviction
-  and a proxy browser are still to come; missing files fall back to originals.
+  Files live in `cacheDir/proxies`, keyed by SHA-256 of the URI.
+  `ProxyCache.evictionPlan` is a pure LRU-by-mtime policy (oldest first) and
+  `evict` deletes down to a 512 MB budget after generation and on app start.
+  Missing proxies fall back to originals; export always reads originals.
 - **Thumbnails/waveforms:** generated at import into bounded caches; never
   decode full-resolution frames on the UI thread.
 
@@ -345,7 +347,8 @@ Without the secrets the build falls back to the debug key and prints a warning.
 | 0.16 | GIF export through the native graph (done) |
 | 0.17 | HDR source detection and SDR warning (done) |
 | 0.18 | Adaptive launcher icon and preview safe-area guides (done) |
-| 0.19 | Export fps presets (project/24/25/30) with texture reuse (done); tone mapping, performance/device matrix, 1.0 |
+| 0.19 | Export fps presets (project/24/25/30) with texture reuse (done) |
+| 0.20 | Proxy cache LRU eviction (done); tone mapping, performance/device matrix, 1.0 |
 | 1.0 | Performance, device matrix, HDR/10-bit plan, polish, Play release |
 
 ## Known risks

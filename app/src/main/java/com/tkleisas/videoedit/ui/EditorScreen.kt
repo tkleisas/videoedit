@@ -57,6 +57,7 @@ import com.tkleisas.videoedit.media.ExportController
 import com.tkleisas.videoedit.media.ExportOptions
 import com.tkleisas.videoedit.media.ExportService
 import com.tkleisas.videoedit.media.MediaRefMapper
+import com.tkleisas.videoedit.media.ProxyCache
 import com.tkleisas.videoedit.media.ProxyGenerator
 import com.tkleisas.videoedit.media.persistReadPermission
 import com.tkleisas.videoedit.settings.EditorSettings
@@ -125,6 +126,12 @@ fun EditorScreen(
         }
     }
 
+    LaunchedEffect(Unit) {
+        withContext(Dispatchers.IO) {
+            ProxyCache.evict(java.io.File(context.cacheDir, "proxies"))
+        }
+    }
+
     LaunchedEffect(exportState.message) {
         val message = exportState.message ?: return@LaunchedEffect
         state.report(message)
@@ -154,6 +161,9 @@ fun EditorScreen(
                         media.uri,
                         Uri.fromFile(proxy).toString(),
                     )
+                    withContext(Dispatchers.IO) {
+                        ProxyCache.evict(java.io.File(context.cacheDir, "proxies"))
+                    }
                     state.report("720p proxy ready")
                 }
                 .onFailure { error ->

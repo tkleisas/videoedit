@@ -87,6 +87,8 @@ Rules:
   zoom, hit testing, trim handles, target slot calculation.
 - `MediaRefMapperTest`: rotation normalisation, metadata mapping, bad input,
   HDR flag preservation.
+- `ProxyCacheTest`: LRU plan under/at/over the byte budget, oldest-first order,
+  and zero-budget eviction.
 - `timebase_test`/`seek_policy_test` (C++): host-side rational time math,
   frame round-trip and scrub seek policy.
 - `frame_selection_test`/`source_request_test` (C++): long-GOP preroll,
