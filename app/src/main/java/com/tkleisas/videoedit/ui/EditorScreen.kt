@@ -386,6 +386,7 @@ fun EditorScreen(
                     onOpenTransform = { transformDialogOpen = true },
                     onOpenTransition = { transitionDialogOpen = true },
                     haptics = settings.haptics,
+                    safeAreaGuides = settings.safeAreaGuides,
                     modifier = Modifier.weight(1f),
                 )
             } else {
@@ -398,6 +399,7 @@ fun EditorScreen(
                     onOpenTransform = { transformDialogOpen = true },
                     onOpenTransition = { transitionDialogOpen = true },
                     haptics = settings.haptics,
+                    safeAreaGuides = settings.safeAreaGuides,
                     modifier = Modifier.weight(1f),
                 )
             }
@@ -491,6 +493,7 @@ private fun WideEditor(
     onOpenTransform: () -> Unit,
     onOpenTransition: () -> Unit,
     haptics: Boolean,
+    safeAreaGuides: Boolean,
     modifier: Modifier,
 ) {
     Column(modifier.fillMaxWidth()) {
@@ -502,6 +505,7 @@ private fun WideEditor(
                 playing = state.playing,
                 videoSourceName = videoSourceName,
                 subtitles = subtitles,
+                safeAreaGuides = safeAreaGuides,
                 modifier = Modifier.weight(1f).fillMaxHeight(),
             )
             ControlPanel(
@@ -531,6 +535,7 @@ private fun PortraitEditor(
     onOpenTransform: () -> Unit,
     onOpenTransition: () -> Unit,
     haptics: Boolean,
+    safeAreaGuides: Boolean,
     modifier: Modifier,
 ) {
     Column(modifier.fillMaxWidth()) {
@@ -541,6 +546,7 @@ private fun PortraitEditor(
             playing = state.playing,
             videoSourceName = videoSourceName,
             subtitles = subtitles,
+            safeAreaGuides = safeAreaGuides,
             modifier = Modifier
                 .fillMaxWidth()
                 .aspectRatio(state.project.canvas.aspectRatio),

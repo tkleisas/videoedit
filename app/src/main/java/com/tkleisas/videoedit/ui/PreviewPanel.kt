@@ -4,6 +4,7 @@ import android.graphics.SurfaceTexture
 import android.view.Surface
 import android.view.TextureView
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -52,6 +53,7 @@ fun PreviewPanel(
     playing: Boolean,
     videoSourceName: String?,
     subtitles: List<SubtitleLayer>,
+    safeAreaGuides: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
@@ -110,6 +112,18 @@ fun PreviewPanel(
                 factory = { textureView },
                 modifier = Modifier.fillMaxSize(),
             )
+
+            if (safeAreaGuides) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize(0.9f)
+                        .align(Alignment.Center)
+                        .border(
+                            width = 1.dp,
+                            color = Color(0xFF42E8D0).copy(alpha = 0.55f),
+                        ),
+                )
+            }
 
             Row(
                 modifier = Modifier

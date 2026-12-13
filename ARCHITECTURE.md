@@ -1,6 +1,6 @@
 # Architecture
 
-Status: **0.17 in development**. The Compose shell, timeline model, jog
+Status: **0.18 in development**. The Compose shell, timeline model, jog
 interaction, native EGL/GLES preview, persistence, SAF import, trim, render
 plans, hardware decode, audio mixdown, transitions, PiP/overlay and MP4 export
 are in place and verified on physical phones and tablets. HDR, WebM/GIF and the
@@ -336,7 +336,8 @@ Without the secrets the build falls back to the debug key and prints a warning.
 | 0.14 | WebM/VP9 container where an encoder exists, capability-gated (done) |
 | 0.15 | In-app and notification export cancellation (done) |
 | 0.16 | GIF export through the native graph (done) |
-| 0.17 | HDR source detection and SDR warning (done); tone mapping, 1.0 polish |
+| 0.17 | HDR source detection and SDR warning (done) |
+| 0.18 | Adaptive launcher icon and preview safe-area guides (done); tone mapping, performance/device matrix, 1.0 |
 | 1.0 | Performance, device matrix, HDR/10-bit plan, polish, Play release |
 
 ## Known risks

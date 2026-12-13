@@ -50,6 +50,7 @@ device, OS, clip and observed result in the PR.
 | Export cancel | started a 720p MP4 export, tapped CANCEL in the banner at 7%; status showed **Export cancelled**, the service stopped, and the destination stayed 0 bytes |
 | GIF export | 12 s project → 854×480 GIF, 10 fps, 120 frames, 1.79 MB; `ffprobe` reports gif/10 fps and no LZW errors; frame at 3 s shows video plus burnt-in subtitle |
 | HDR detection | generated 1280×720 HEVC Main10 PQ/BT.2020 clip; imported clip JSON has `isHdr=true` and the timeline shows the **HDR** label |
+| Branding/guides | adaptive icon shows the teal jog ring/amber play mark; Settings → Safe-area guides draws the 90% teal rectangle over the preview |
 
 ## Procedure
 

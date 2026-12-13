@@ -91,6 +91,12 @@ fun SettingsDialog(
                     checked = settings.keepScreenOn,
                     onCheckedChange = { onChange(settings.copy(keepScreenOn = it)) },
                 )
+                SettingSwitch(
+                    label = "Safe-area guides",
+                    description = "Draw a 90% action-safe rectangle over the preview.",
+                    checked = settings.safeAreaGuides,
+                    onCheckedChange = { onChange(settings.copy(safeAreaGuides = it)) },
+                )
                 Spacer(Modifier.padding(top = 8.dp))
                 Text(
                     text = "CONTROLS",
