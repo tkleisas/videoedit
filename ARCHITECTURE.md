@@ -214,8 +214,11 @@ later.
   possible.
 - **HDR/10-bit:** detect HLG/PQ and 10-bit sources at import. MVP shows a clear
   "SDR preview" state and tone-maps; full HDR export is a later milestone.
-- **Proxies:** generated in the background after import, keyed by
-  URI+size+mtime, evicted LRU from `cacheDir`.
+- **Proxies:** Media3 Transformer generates a 720p H.264/AAC proxy after
+  importing a source whose long side exceeds 1280 px. The proxy path is stored
+  on `MediaRef.proxyUri`; preview prefers it, export always reads the original.
+  Files live in `cacheDir/proxies`, keyed by SHA-256 of the URI. LRU eviction
+  and a proxy browser are still to come; missing files fall back to originals.
 - **Thumbnails/waveforms:** generated at import into bounded caches; never
   decode full-resolution frames on the UI thread.
 

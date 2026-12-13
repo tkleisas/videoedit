@@ -14,6 +14,8 @@ data class MediaRef(
     val rotationDegrees: Int = 0,
     val fps: Fps? = null,
     val hasAudio: Boolean = true,
+    /** Optional low-resolution editing proxy; export always uses [uri]. */
+    val proxyUri: String? = null,
 ) {
     /** Aspect after rotation metadata; 16:9 when dimensions are unknown. */
     val displayAspectRatio: Float

@@ -49,7 +49,9 @@ import com.tkleisas.videoedit.domain.SrtParser
 import com.tkleisas.videoedit.engine.PreviewEngine
 import com.tkleisas.videoedit.media.AndroidMediaImporter
 import com.tkleisas.videoedit.media.MediaFdOpener
+import com.tkleisas.videoedit.media.ExportOptions
 import com.tkleisas.videoedit.media.MediaRefMapper
+import com.tkleisas.videoedit.media.ProxyGenerator
 import com.tkleisas.videoedit.media.VideoExporter
 import com.tkleisas.videoedit.media.persistReadPermission
 import com.tkleisas.videoedit.settings.EditorSettings
@@ -78,6 +80,8 @@ fun EditorScreen(
     var subtitleEditorOpen by remember { mutableStateOf(false) }
     var transformDialogOpen by remember { mutableStateOf(false) }
     var settingsOpen by remember { mutableStateOf(false) }
+    var exportDialogOpen by remember { mutableStateOf(false) }
+    var pendingExportOptions by remember { mutableStateOf<ExportOptions?>(null) }
 
     LaunchedEffect(settings.fullScreen) {
         val window = activity?.window ?: return@LaunchedEffect
@@ -127,6 +131,26 @@ fun EditorScreen(
                     state.report("Could not read that video")
                 } else {
                     state.addMedia(media)
+                    if (maxOf(media.width, media.height) > 1280) {
+                        scope.launch {
+                            state.report("Generating 720p proxy…")
+                            ProxyGenerator(context)
+                                .generate(
+                                    Uri.parse(media.uri),
+                                    java.io.File(context.cacheDir, "proxies"),
+                                )
+                                .onSuccess { proxy ->
+                                    state.attachProxy(
+                                        media.uri,
+                                        Uri.fromFile(proxy).toString(),
+                                    )
+                                    state.report("720p proxy ready")
+                                }
+                                .onFailure { error ->
+                                    state.report("Proxy failed: ${error.message}")
+                                }
+                        }
+                    }
                 }
             }
         }
@@ -179,11 +203,17 @@ fun EditorScreen(
         if (destination != null && !exporting) {
             exporting = true
             val snapshot = state.project
+            val options = pendingExportOptions
+            pendingExportOptions = null
             scope.launch {
                 state.report("Exporting video…")
                 val handler = Handler(Looper.getMainLooper())
                 val result = withContext(Dispatchers.IO) {
-                    VideoExporter(context).export(snapshot, destination) { percent ->
+                    VideoExporter(context).export(
+                        project = snapshot,
+                        destination = destination,
+                        options = options,
+                    ) { percent ->
                         handler.post {
                             state.report("Exporting video… $percent%")
                         }
@@ -225,7 +255,9 @@ fun EditorScreen(
         activeVideoUri?.startsWith("content://") == true ||
             activeVideoUri?.startsWith("file://") == true
     }
-    val layerKeys = previewLayers.map { it.clipId to it.media.uri }
+    val layerKeys = previewLayers.map {
+        it.clipId to (it.media.proxyUri ?: it.media.uri)
+    }
     val transition = renderPlan.activeTransition
     val opacities = if (transition != null && previewLayers.size > 1) {
         listOf(1f, transition.progress)
@@ -294,9 +326,7 @@ fun EditorScreen(
                         arrayOf("application/x-subrip", "text/plain", "text/*"),
                     )
                 },
-                onExport = {
-                    exportPicker.launch("videoedit-${System.currentTimeMillis()}.mp4")
-                },
+                onExport = { exportDialogOpen = true },
                 onOpenSettings = { settingsOpen = true },
                 enabled = !exporting,
             )
@@ -337,6 +367,17 @@ fun EditorScreen(
             TransformDialog(
                 state = state,
                 onDismiss = { transformDialogOpen = false },
+            )
+        }
+        if (exportDialogOpen) {
+            ExportDialog(
+                project = state.project,
+                onDismiss = { exportDialogOpen = false },
+                onExport = { options ->
+                    pendingExportOptions = options
+                    exportDialogOpen = false
+                    exportPicker.launch("videoedit-${System.currentTimeMillis()}.mp4")
+                },
             )
         }
         if (settingsOpen) {
@@ -385,7 +426,7 @@ private fun WideEditor(
     modifier: Modifier,
 ) {
     Column(modifier.fillMaxWidth()) {
-        Row(Modifier.weight(0.44f).fillMaxWidth()) {
+        Row(Modifier.weight(0.48f).fillMaxWidth()) {
             PreviewPanel(
                 engine = engine,
                 project = state.project,
@@ -406,7 +447,7 @@ private fun WideEditor(
             state = state,
             onOpenSubtitles = onOpenSubtitles,
             onOpenTransform = onOpenTransform,
-            modifier = Modifier.weight(0.56f).fillMaxWidth(),
+            modifier = Modifier.weight(0.52f).fillMaxWidth(),
         )
     }
 }

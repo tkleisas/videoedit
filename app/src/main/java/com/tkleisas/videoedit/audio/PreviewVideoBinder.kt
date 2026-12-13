@@ -8,6 +8,7 @@ import com.tkleisas.videoedit.media.MediaFdOpener
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
+import java.io.File
 
 /**
  * Binds up to two render-plan video layers to the native preview engine.
@@ -57,7 +58,10 @@ class PreviewVideoBinder(private val context: Context) {
 
     private suspend fun bindLayer(engine: PreviewEngine, layer: RenderLayer?, index: Int) {
         val currentKey = if (index == 0) keyA else keyB
-        if (layer == null || !isSupported(layer.media.uri)) {
+        val sourceUri = layer?.media?.proxyUri
+            ?.takeIf { it.startsWith("file://") && File(it.removePrefix("file://")).isFile }
+            ?: layer?.media?.uri
+        if (layer == null || sourceUri == null || !isSupported(sourceUri)) {
             if (index == 0) {
                 engine.clearVideoSource()
                 keyA = null
@@ -68,11 +72,11 @@ class PreviewVideoBinder(private val context: Context) {
             return
         }
 
-        val key = "${layer.clipId}|${layer.media.uri}"
+        val key = "${layer.clipId}|$sourceUri"
         if (key == currentKey) return
 
         val opened = withContext(Dispatchers.IO + NonCancellable) {
-            opener.open(Uri.parse(layer.media.uri))
+            opener.open(Uri.parse(sourceUri))
         } ?: run {
             if (index == 0) {
                 engine.clearVideoSource()

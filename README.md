@@ -50,6 +50,9 @@ Landscape / tablet
 - Crossfade transitions at a selected cut, blended by a two-layer native GL
   compositor in preview and export; timeline transition markers and a one-tap
   **TR** action. Wipe/slide shaders are still mapped to crossfade.
+- Export presets: 1080p/720p, H.264 or HEVC, AAC audio.
+- Background 720p editing proxies for >1280 px sources via Media3 Transformer;
+  preview prefers the proxy cache, export always reads originals.
 - Pure `RenderPlanBuilder` resolving clips, source time, fades, transitions
   and subtitles for a frame; the native renderer resolves the active layer and
   seeks its decoder to the mapped source time.
@@ -60,7 +63,7 @@ Landscape / tablet
   frame-by-frame clip nudges that preserve gaps.
 - Per-clip transform inspector (scale 25–400%, rotation with ±90° snaps,
   normalized X/Y), applied by the native GL renderer in preview and export.
-- 127 JVM tests including seeded property tests, native host time/seek/export/
+- 131 JVM tests including seeded property tests, native host time/seek/export/
   transform tests, CI and tag-driven releases. Device verification:
   [docs/DEVICE_SMOKE_TEST.md](docs/DEVICE_SMOKE_TEST.md).
 

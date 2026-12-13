@@ -439,6 +439,32 @@ class EditorState(
         }
     }
 
+    /**
+     * Attach an editing proxy to every clip using [mediaUri]. Proxy availability
+     * is cache state, not an undoable edit, so it is not added to history.
+     */
+    fun attachProxy(mediaUri: String, proxyUri: String) {
+        var changed = false
+        val tracks = project.tracks.map { track ->
+            track.copy(
+                clips = track.clips.map { clip ->
+                    if (clip.media.uri == mediaUri && clip.media.proxyUri != proxyUri) {
+                        changed = true
+                        clip.copy(media = clip.media.copy(proxyUri = proxyUri))
+                    } else {
+                        clip
+                    }
+                },
+            )
+        }
+        if (changed) {
+            project = project.copy(
+                tracks = tracks,
+                modifiedAtEpochMs = System.currentTimeMillis(),
+            )
+        }
+    }
+
     /** Append a music/audio asset to the audio track. */
     fun addMusic(media: MediaRef) {
         val track = project.firstTrack(TrackKind.AUDIO)

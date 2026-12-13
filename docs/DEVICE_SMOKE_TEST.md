@@ -34,6 +34,8 @@ device, OS, clip and observed result in the PR.
 | Audio export | MP4 has H.264 1920×1080/30 plus AAC 48 kHz stereo; mean -25.9 dB, max -16.2 dB |
 | Transition preview | two decoders active at the cut; preview shows both source patterns blended |
 | Transition export | 24 s MP4; frames at 18.0 and 18.2 s show the 50/50 and incoming-dominant blend |
+| Export preset | 720p HEVC + AAC: 1280×720, 30 fps, 48 kHz stereo, 24.04 s |
+| Proxy | 1080p import generated a 4.3 MB 1280×720 H.264/AAC proxy; preview decoder ran at 1280×720 |
 
 ## Procedure
 

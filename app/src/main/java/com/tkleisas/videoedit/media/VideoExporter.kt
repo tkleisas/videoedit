@@ -53,10 +53,11 @@ class VideoExporter(private val context: Context) {
     suspend fun export(
         project: Project,
         destination: Uri,
+        options: ExportOptions? = null,
         onProgress: (Int) -> Unit = {},
     ): Result<Unit> = withContext(Dispatchers.IO) {
         try {
-            exportBlocking(project, destination, onProgress)
+            exportBlocking(project, destination, options, onProgress)
             Result.success(Unit)
         } catch (cancelled: CancellationException) {
             throw cancelled
@@ -68,14 +69,16 @@ class VideoExporter(private val context: Context) {
     private suspend fun exportBlocking(
         project: Project,
         destination: Uri,
+        options: ExportOptions?,
         onProgress: (Int) -> Unit,
     ) {
         val videoTrack = project.tracks.firstOrNull {
             it.kind == TrackKind.VIDEO && !it.hidden && it.clips.isNotEmpty()
         } ?: error("No video clips to export")
 
-        val width = project.canvas.width and 1.inv()
-        val height = project.canvas.height and 1.inv()
+        val width = (options?.width ?: project.canvas.width) and 1.inv()
+        val height = (options?.height ?: project.canvas.height) and 1.inv()
+        val videoMime = options?.codec?.mimeType ?: MediaFormat.MIMETYPE_VIDEO_AVC
         require(width > 0 && height > 0) { "Invalid canvas size" }
 
         val fps = project.fps
@@ -139,7 +142,7 @@ class VideoExporter(private val context: Context) {
             }
 
             val format = MediaFormat.createVideoFormat(
-                MediaFormat.MIMETYPE_VIDEO_AVC,
+                videoMime,
                 width,
                 height,
             ).apply {
@@ -152,7 +155,7 @@ class VideoExporter(private val context: Context) {
                 setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 1)
             }
 
-            val encoder = MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_VIDEO_AVC)
+            val encoder = MediaCodec.createEncoderByType(videoMime)
             codec = encoder
             encoder.configure(format, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
             val encoderInputSurface = encoder.createInputSurface()
