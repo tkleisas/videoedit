@@ -109,6 +109,12 @@ frontend or a second consumer appears.
 - **Reorder:** magnetic within a track. The clip is removed/inserted at the
   target slot, starts are recomputed contiguously from zero, source ranges are
   preserved, and transitions whose clips are no longer adjacent are dropped.
+- **Free nudge:** MOVE jog mode moves a clip on the frame grid without moving
+  neighbours; gaps are preserved and the move is clamped by adjacent clips.
+- **Settings:** device preferences (full screen, keep screen on, haptics) are
+  stored outside the project and does not participate in undo.
+- **Timeline zoom:** 1×–12×, via header −/+, pinch or the ZOOM jog mode; the
+  window follows the playhead and zoom is UI-only.
 - **Undo:** `UndoStack<Project>` with a 100-snapshot default. Every edit goes
   through `EditorState.edit`, which records the pre-edit value and clamps the
   playhead.
@@ -208,7 +214,8 @@ The jog is a context encoder:
 
 | Input | Action |
 |---|---|
-| Ring rotate | scrub by frames, trim the selected clip, zoom the timeline, reorder the selected clip, or adjust the focused inspector value |
+| Ring rotate | scrub by frames, trim the selected clip, zoom the timeline, nudge the selected clip by frames, or adjust the focused inspector value |
+| Rate modifiers | hold ×10/×100/×1000 to scale time-based modes; fine mode forces 1 unit |
 | Ring tap | cycle mode |
 | Ring hold | toggle fine mode |
 | Hub tap | play/pause |

@@ -15,11 +15,30 @@ object JogMath {
     const val MIN_ZOOM = 1f
     const val MAX_ZOOM = 12f
 
-    fun scrubFrames(detents: Int, speed: Float, fine: Boolean): Long =
-        detents.toLong() * framesPerDetent(speed, fine, fineStep = 1, mediumStep = 3, fastStep = 10)
+    fun scrubFrames(
+        detents: Int,
+        speed: Float,
+        fine: Boolean,
+        multiplier: Int = 1,
+    ): Long = detents.toLong() *
+        framesPerDetent(speed, fine, fineStep = 1, mediumStep = 3, fastStep = 10) *
+        effectiveMultiplier(fine, multiplier)
 
-    fun trimFrames(detents: Int, speed: Float, fine: Boolean): Long =
-        detents.toLong() * framesPerDetent(speed, fine, fineStep = 1, mediumStep = 2, fastStep = 5)
+    fun trimFrames(
+        detents: Int,
+        speed: Float,
+        fine: Boolean,
+        multiplier: Int = 1,
+    ): Long = detents.toLong() *
+        framesPerDetent(speed, fine, fineStep = 1, mediumStep = 2, fastStep = 5) *
+        effectiveMultiplier(fine, multiplier)
+
+    fun moveFrames(
+        detents: Int,
+        speed: Float,
+        fine: Boolean,
+        multiplier: Int = 1,
+    ): Long = scrubFrames(detents, speed, fine, multiplier)
 
     fun zoomFactor(detents: Int, fine: Boolean): Float {
         val base = if (fine) 0.03 else 0.10
@@ -42,4 +61,7 @@ object JogMath {
         speed > 12f -> mediumStep
         else -> fineStep
     }
+
+    private fun effectiveMultiplier(fine: Boolean, multiplier: Int): Int =
+        if (fine) 1 else multiplier.coerceAtLeast(1)
 }

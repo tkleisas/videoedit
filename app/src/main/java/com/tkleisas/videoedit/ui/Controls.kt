@@ -1,5 +1,9 @@
 package com.tkleisas.videoedit.ui
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -11,6 +15,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -26,6 +31,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -38,6 +45,7 @@ fun EditorHeader(
     onImportAudio: () -> Unit,
     onImportSubtitles: () -> Unit,
     onExport: () -> Unit,
+    onOpenSettings: () -> Unit,
     enabled: Boolean = true,
 ) {
     val colors = MaterialTheme.colorScheme
@@ -115,6 +123,14 @@ fun EditorHeader(
                 fontFamily = FontFamily.Monospace,
             )
         }
+        Spacer(Modifier.width(2.dp))
+        TextButton(
+            onClick = onOpenSettings,
+            contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp),
+            modifier = Modifier.height(32.dp),
+        ) {
+            Text("SET", fontSize = 9.sp, fontFamily = FontFamily.Monospace)
+        }
     }
 }
 
@@ -126,38 +142,43 @@ fun EditorHeader(
 fun ControlPanel(
     state: EditorState,
     compact: Boolean,
+    haptics: Boolean,
     modifier: Modifier = Modifier,
 ) {
     if (compact) {
-        CompactControls(state, modifier)
+        CompactControls(state, haptics, modifier)
     } else {
-        FullControls(state, modifier)
+        FullControls(state, haptics, modifier)
     }
 }
 
 @Composable
-private fun CompactControls(state: EditorState, modifier: Modifier) {
+private fun CompactControls(
+    state: EditorState,
+    haptics: Boolean,
+    modifier: Modifier,
+) {
     Row(
-        modifier = modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+        modifier = modifier.padding(horizontal = 8.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         JogDial(
             mode = state.jogMode,
             fine = state.fine,
             playing = state.playing,
+            haptics = haptics,
             onDetent = state::onJogDetents,
             onRingTap = state::cycleJogMode,
             onRingHold = state::toggleFine,
             onHubTap = state::togglePlayback,
             onHubLongPress = state::goToStart,
-            modifier = Modifier.size(128.dp),
+            modifier = Modifier.size(112.dp),
         )
-        Spacer(Modifier.width(12.dp))
+        Spacer(Modifier.width(10.dp))
         Column(
             modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(5.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            ModeChips(state)
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 SmallButton("START", Modifier.weight(1f)) { state.goToStart() }
                 SmallButton("-1", Modifier.weight(1f)) { state.stepFrame(-1) }
@@ -173,12 +194,17 @@ private fun CompactControls(state: EditorState, modifier: Modifier) {
                 SmallButton("UNDO", Modifier.weight(1f), state.canUndo) { state.undo() }
                 SmallButton("REDO", Modifier.weight(1f), state.canRedo) { state.redo() }
             }
+            RateModifiers(state)
         }
     }
 }
 
 @Composable
-private fun FullControls(state: EditorState, modifier: Modifier) {
+private fun FullControls(
+    state: EditorState,
+    haptics: Boolean,
+    modifier: Modifier,
+) {
     Column(
         modifier = modifier.padding(horizontal = 12.dp, vertical = 10.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -187,6 +213,7 @@ private fun FullControls(state: EditorState, modifier: Modifier) {
             mode = state.jogMode,
             fine = state.fine,
             playing = state.playing,
+            haptics = haptics,
             onDetent = state::onJogDetents,
             onRingTap = state::cycleJogMode,
             onRingHold = state::toggleFine,
@@ -196,6 +223,8 @@ private fun FullControls(state: EditorState, modifier: Modifier) {
         )
         Spacer(Modifier.height(6.dp))
         ModeChips(state)
+        Spacer(Modifier.height(6.dp))
+        RateModifiers(state)
         Spacer(Modifier.height(10.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
             SmallButton("START") { state.goToStart() }
@@ -245,10 +274,84 @@ private fun ModeChips(state: EditorState) {
 }
 
 @Composable
+private fun RateModifiers(state: EditorState) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = "HOLD",
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            fontSize = 8.sp,
+            fontFamily = FontFamily.Monospace,
+        )
+        listOf(10, 100, 1000).forEach { rate ->
+            HoldRateButton(
+                label = "×$rate",
+                value = rate,
+                active = state.jogMultiplier == rate,
+                onHold = state::holdJogMultiplier,
+                modifier = Modifier.weight(1f),
+            )
+        }
+    }
+}
+
+@Composable
+private fun HoldRateButton(
+    label: String,
+    value: Int,
+    active: Boolean,
+    onHold: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val shape = RoundedCornerShape(4.dp)
+    val colors = MaterialTheme.colorScheme
+    Box(
+        modifier = modifier
+            .height(23.dp)
+            .clip(shape)
+            .background(
+                if (active) colors.primary.copy(alpha = 0.22f) else colors.surfaceVariant.copy(alpha = 0.35f),
+            )
+            .border(
+                1.dp,
+                if (active) colors.primary else colors.outline.copy(alpha = 0.6f),
+                shape,
+            )
+            .pointerInput(value) {
+                awaitEachGesture {
+                    val down = awaitFirstDown(requireUnconsumed = false)
+                    onHold(value)
+                    try {
+                        while (true) {
+                            val event = awaitPointerEvent()
+                            val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                            if (!change.pressed) break
+                            change.consume()
+                        }
+                    } finally {
+                        onHold(1)
+                    }
+                }
+            },
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = label,
+            color = if (active) colors.primary else colors.onSurfaceVariant,
+            fontSize = 8.sp,
+            fontFamily = FontFamily.Monospace,
+        )
+    }
+}
+
+@Composable
 private fun PrimaryTransportButton(state: EditorState, modifier: Modifier) {
     Button(
         onClick = state::togglePlayback,
-        modifier = modifier.height(32.dp),
+        modifier = modifier.height(28.dp),
         contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
     ) {
         Text(

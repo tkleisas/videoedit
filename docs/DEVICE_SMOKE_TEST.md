@@ -24,6 +24,10 @@ device, OS, clip and observed result in the PR.
 | Subtitle import | two-cue SRT replaced S1; cue text overlaid the preview at 1 s |
 | Subtitle editor | added a cue at the playhead, edited text to **New subtitleHello**, saved; overlay updated on close |
 | Subtitle burn-in | exported frame at 1.2 s contains **Imported subtitle line one**; 8 s frame is clean |
+| Phone layout | RMX3760, 720×1600/landscape, Android 15: compact controls fit after removing the redundant mode row |
+| Settings | full-screen toggle hid system bars and persisted; keep-screen-on and haptics toggles present |
+| Zoom | header + reached 3.4×; ruler changed to 0.5 s increments; tap/drag seek still worked |
+| Free nudge | MOVE jog mode moved the last clip +1 frame and showed **Moved +1f** |
 
 ## Procedure
 

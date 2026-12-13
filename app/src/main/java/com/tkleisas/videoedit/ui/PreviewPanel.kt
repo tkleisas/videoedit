@@ -149,12 +149,13 @@ fun PreviewPanel(
             ) {
                 Text(
                     text = project.fps.timecode(playheadUs) +
-                        "  ·  ${project.canvas.width}×${project.canvas.height}" +
-                        "  ·  ${project.fps.num / project.fps.den} fps" +
                         if (playing) "  ·  PLAY" else "  ·  PAUSE",
                     color = Color(0xFFD8E3EC),
-                    fontSize = 10.sp,
+                    fontSize = 9.sp,
                     fontFamily = FontFamily.Monospace,
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp),
                 )
             }

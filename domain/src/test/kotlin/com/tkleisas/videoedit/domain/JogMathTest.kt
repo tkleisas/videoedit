@@ -32,6 +32,15 @@ class JogMathTest {
     }
 
     @Test
+    fun multipliers_scale_time_based_modes_except_fine() {
+        assertEquals(10, JogMath.scrubFrames(1, speed = 3f, fine = false, multiplier = 10))
+        assertEquals(3000, JogMath.scrubFrames(3, speed = 40f, fine = false, multiplier = 100))
+        assertEquals(100, JogMath.trimFrames(1, speed = 3f, fine = false, multiplier = 100))
+        assertEquals(1000, JogMath.moveFrames(1, speed = 3f, fine = false, multiplier = 1000))
+        assertEquals(1, JogMath.scrubFrames(1, speed = 100f, fine = true, multiplier = 1000))
+    }
+
+    @Test
     fun zero_detents_is_always_a_no_op() {
         assertEquals(0, JogMath.scrubFrames(0, 100f, fine = false))
         assertEquals(0, JogMath.trimFrames(0, 100f, fine = true))

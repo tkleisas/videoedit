@@ -26,12 +26,15 @@ fun Project.reorderClip(trackId: String, clipId: String, targetIndex: Int): Proj
     }
 
     val updated = withTrack(track.copy(clips = placed))
-    return updated.copy(
-        transitions = updated.transitions.filter { transition ->
-            transitionStillAdjacent(updated, transition)
-        },
-    )
+    return updated.retainAdjacentTransitions()
 }
+
+/** Remove transitions whose clips no longer touch after a movement edit. */
+internal fun Project.retainAdjacentTransitions(): Project = copy(
+    transitions = transitions.filter { transition ->
+        transitionStillAdjacent(this, transition)
+    },
+)
 
 fun Project.reorderClipBy(trackId: String, clipId: String, delta: Int): Project {
     val track = track(trackId) ?: return this

@@ -3,7 +3,7 @@
 This is the agreed direction for the next interaction slices. It records the
 decisions so implementation, tests and documentation stay aligned.
 
-## 1. Settings dialog
+## 1. Settings dialog (implemented)
 
 A gear button in the header opens a modal **Settings** dialog. Settings are
 device preferences, not project data, and are persisted in a small
@@ -32,7 +32,7 @@ must not affect the project canvas or export orientation.
 
 There are two distinct operations, intentionally kept separate:
 
-### Ripple reorder (magnetic)
+### Ripple reorder, magnetic (implemented)
 
 - Trigger: header **◀ MOVE / MOVE ▶** buttons, and later drag reordering.
 - The clip changes slot; starts are recomputed contiguously from zero.

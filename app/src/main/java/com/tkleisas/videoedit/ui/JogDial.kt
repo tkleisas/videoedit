@@ -58,6 +58,7 @@ fun JogDial(
     mode: JogMode,
     fine: Boolean,
     playing: Boolean,
+    haptics: Boolean,
     onDetent: (detents: Int, speed: Float) -> Unit,
     onRingTap: () -> Unit,
     onRingHold: () -> Unit,
@@ -129,7 +130,9 @@ fun JogDial(
                                 lastDetentAt = now
                                 val speed = 1000f / dt * abs(clicks)
                                 detentCb(clicks, speed)
-                                view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                                if (haptics) {
+                                    view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                                }
                             }
                         }
                         change.consume()

@@ -50,7 +50,10 @@ Landscape / tablet
   seeks its decoder to the mapped source time.
 - Video-only MP4 export (H.264, project canvas/fps) rendered by the native GL
   engine into a MediaCodec encoder surface and muxed with MediaMuxer.
-- 112 JVM tests including seeded property tests, native host time/seek/export
+- Settings dialog (full screen, keep screen on, jog haptics), timeline
+  −/+ and pinch zoom, hold-to-boost ×10/×100/×1000 jog rates, and free
+  frame-by-frame clip nudges that preserve gaps.
+- 120 JVM tests including seeded property tests, native host time/seek/export
   tests, CI and tag-driven releases. Device verification:
   [docs/DEVICE_SMOKE_TEST.md](docs/DEVICE_SMOKE_TEST.md).
 

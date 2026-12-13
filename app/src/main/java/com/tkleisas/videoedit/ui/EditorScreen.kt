@@ -1,5 +1,6 @@
 package com.tkleisas.videoedit.ui
 
+import android.app.Activity
 import android.net.Uri
 import android.os.Handler
 import android.os.Looper
@@ -33,9 +34,13 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import com.tkleisas.videoedit.domain.ProjectStore
 import com.tkleisas.videoedit.domain.RenderPlanBuilder
 import com.tkleisas.videoedit.domain.SrtParser
@@ -45,6 +50,7 @@ import com.tkleisas.videoedit.media.MediaFdOpener
 import com.tkleisas.videoedit.media.MediaRefMapper
 import com.tkleisas.videoedit.media.VideoExporter
 import com.tkleisas.videoedit.media.persistReadPermission
+import com.tkleisas.videoedit.settings.EditorSettings
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
@@ -52,14 +58,39 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 @Composable
-fun EditorScreen(state: EditorState, projectStore: ProjectStore) {
+fun EditorScreen(
+    state: EditorState,
+    projectStore: ProjectStore,
+    settings: EditorSettings,
+    onSettingsChange: (EditorSettings) -> Unit,
+) {
     val engine = remember { PreviewEngine() }
     val context = LocalContext.current
+    val view = LocalView.current
+    val activity = context as? Activity
     val importer = remember(context) { AndroidMediaImporter(context) }
     val fdOpener = remember(context) { MediaFdOpener(context) }
     val scope = rememberCoroutineScope()
     var exporting by remember { mutableStateOf(false) }
     var subtitleEditorOpen by remember { mutableStateOf(false) }
+    var settingsOpen by remember { mutableStateOf(false) }
+
+    LaunchedEffect(settings.fullScreen) {
+        val window = activity?.window ?: return@LaunchedEffect
+        WindowCompat.setDecorFitsSystemWindows(window, !settings.fullScreen)
+        val controller = WindowCompat.getInsetsController(window, view)
+        if (settings.fullScreen) {
+            controller.hide(WindowInsetsCompat.Type.systemBars())
+            controller.systemBarsBehavior =
+                WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        } else {
+            controller.show(WindowInsetsCompat.Type.systemBars())
+        }
+    }
+    DisposableEffect(settings.keepScreenOn) {
+        view.keepScreenOn = settings.keepScreenOn
+        onDispose { view.keepScreenOn = false }
+    }
 
     DisposableEffect(engine) {
         onDispose { engine.release() }
@@ -253,6 +284,7 @@ fun EditorScreen(state: EditorState, projectStore: ProjectStore) {
                 onExport = {
                     exportPicker.launch("videoedit-${System.currentTimeMillis()}.mp4")
                 },
+                onOpenSettings = { settingsOpen = true },
                 enabled = !exporting,
             )
 
@@ -264,6 +296,7 @@ fun EditorScreen(state: EditorState, projectStore: ProjectStore) {
                     videoSourceName = decodedVideoName,
                     subtitles = renderPlan.subtitles,
                     onOpenSubtitles = { subtitleEditorOpen = true },
+                    haptics = settings.haptics,
                     modifier = Modifier.weight(1f),
                 )
             } else {
@@ -273,6 +306,7 @@ fun EditorScreen(state: EditorState, projectStore: ProjectStore) {
                     videoSourceName = decodedVideoName,
                     subtitles = renderPlan.subtitles,
                     onOpenSubtitles = { subtitleEditorOpen = true },
+                    haptics = settings.haptics,
                     modifier = Modifier.weight(1f),
                 )
             }
@@ -282,6 +316,13 @@ fun EditorScreen(state: EditorState, projectStore: ProjectStore) {
             SubtitleEditorDialog(
                 state = state,
                 onDismiss = { subtitleEditorOpen = false },
+            )
+        }
+        if (settingsOpen) {
+            SettingsDialog(
+                settings = settings,
+                onChange = onSettingsChange,
+                onDismiss = { settingsOpen = false },
             )
         }
 
@@ -318,10 +359,11 @@ private fun WideEditor(
     videoSourceName: String?,
     subtitles: List<com.tkleisas.videoedit.domain.SubtitleLayer>,
     onOpenSubtitles: () -> Unit,
+    haptics: Boolean,
     modifier: Modifier,
 ) {
     Column(modifier.fillMaxWidth()) {
-        Row(Modifier.weight(0.47f).fillMaxWidth()) {
+        Row(Modifier.weight(0.44f).fillMaxWidth()) {
             PreviewPanel(
                 engine = engine,
                 project = state.project,
@@ -334,13 +376,14 @@ private fun WideEditor(
             ControlPanel(
                 state = state,
                 compact = compactControls,
+                haptics = haptics,
                 modifier = Modifier.width(300.dp).fillMaxHeight(),
             )
         }
         TimelinePanel(
             state = state,
             onOpenSubtitles = onOpenSubtitles,
-            modifier = Modifier.weight(0.53f).fillMaxWidth(),
+            modifier = Modifier.weight(0.56f).fillMaxWidth(),
         )
     }
 }
@@ -352,6 +395,7 @@ private fun PortraitEditor(
     videoSourceName: String?,
     subtitles: List<com.tkleisas.videoedit.domain.SubtitleLayer>,
     onOpenSubtitles: () -> Unit,
+    haptics: Boolean,
     modifier: Modifier,
 ) {
     Column(modifier.fillMaxWidth()) {
@@ -369,6 +413,7 @@ private fun PortraitEditor(
         ControlPanel(
             state = state,
             compact = true,
+            haptics = haptics,
             modifier = Modifier.fillMaxWidth(),
         )
         TimelinePanel(

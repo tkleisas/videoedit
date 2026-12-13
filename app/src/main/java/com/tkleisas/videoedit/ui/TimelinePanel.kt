@@ -6,6 +6,8 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.rememberTransformableState
+import androidx.compose.foundation.gestures.transformable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -68,6 +70,9 @@ fun TimelinePanel(
     val gutterPx = with(density) { GutterWidth.toPx() }
     val padPx = with(density) { 8.dp.toPx() }
     val trimHandlePx = with(density) { 18.dp.toPx() }
+    val transformState = rememberTransformableState { zoomChange, _, _ ->
+        state.changeZoom(state.zoom * zoomChange)
+    }
 
     val paint = remember {
         Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -85,6 +90,7 @@ fun TimelinePanel(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth()
+                .transformable(transformState)
                 .pointerInput(Unit) {
                     awaitEachGesture {
                         val down = awaitFirstDown(requireUnconsumed = false)
@@ -396,13 +402,29 @@ private fun TimelineHeader(
             Text("CC", fontSize = 9.sp, fontFamily = FontFamily.Monospace)
         }
         Spacer(Modifier.width(4.dp))
+        TextButton(
+            onClick = { state.changeZoom(state.zoom / 1.5f) },
+            enabled = state.zoom > 1f,
+            contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp),
+            modifier = Modifier.height(28.dp),
+        ) {
+            Text("−", fontSize = 13.sp, fontFamily = FontFamily.Monospace)
+        }
         Text(
             text = String.format(Locale.US, "%.1f×", state.zoom),
             color = colors.secondary,
             fontSize = 10.sp,
             fontFamily = FontFamily.Monospace,
         )
-        Spacer(Modifier.width(12.dp))
+        TextButton(
+            onClick = { state.changeZoom(state.zoom * 1.5f) },
+            enabled = state.zoom < 12f,
+            contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp),
+            modifier = Modifier.height(28.dp),
+        ) {
+            Text("+", fontSize = 13.sp, fontFamily = FontFamily.Monospace)
+        }
+        Spacer(Modifier.width(8.dp))
         Text(
             text = state.project.fps.timecode(state.playheadUs),
             color = colors.onSurface,

@@ -2,6 +2,7 @@ package com.tkleisas.videoedit.ui
 
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -20,6 +21,7 @@ import com.tkleisas.videoedit.domain.addSubtitleCue
 import com.tkleisas.videoedit.domain.appendClip
 import com.tkleisas.videoedit.domain.duration
 import com.tkleisas.videoedit.domain.firstTrack
+import com.tkleisas.videoedit.domain.moveClipTo
 import com.tkleisas.videoedit.domain.removeClip
 import com.tkleisas.videoedit.domain.removeSubtitleCue
 import com.tkleisas.videoedit.domain.reorderClipBy
@@ -66,6 +68,9 @@ class EditorState(
         private set
 
     var fine by mutableStateOf(false)
+        private set
+
+    var jogMultiplier by mutableIntStateOf(1)
         private set
 
     var zoom by mutableFloatStateOf(1f)
@@ -157,11 +162,21 @@ class EditorState(
         status = if (fine) "Fine mode on" else "Fine mode off"
     }
 
+    /** Hold-to-boost rates. Fine mode still overrides these to one unit. */
+    fun holdJogMultiplier(value: Int) {
+        jogMultiplier = when (value) {
+            10, 100, 1000 -> value
+            else -> 1
+        }
+    }
+
     fun onJogDetents(detents: Int, speed: Float) {
         if (detents == 0) return
         playing = false
         when (jogMode) {
-            JogMode.SCRUB -> seekByFrames(JogMath.scrubFrames(detents, speed, fine))
+            JogMode.SCRUB -> seekByFrames(
+                JogMath.scrubFrames(detents, speed, fine, jogMultiplier),
+            )
 
             JogMode.TRIM -> {
                 val trackId = selectedTrackId
@@ -172,7 +187,7 @@ class EditorState(
                 }
                 val track = project.track(trackId) ?: return
                 val clip = track.clips.firstOrNull { it.id == clipId } ?: return
-                val frames = JogMath.trimFrames(detents, speed, fine)
+                val frames = JogMath.trimFrames(detents, speed, fine, jogMultiplier)
                 val endFrame = project.fps.microsToFrame(clip.end.value) + frames
                 val newEnd = Micros(project.fps.framesToMicros(endFrame).value)
                 edit { it.trimClipOut(trackId, clipId, newEnd) }
@@ -180,7 +195,29 @@ class EditorState(
 
             JogMode.ZOOM -> zoom = JogMath.applyZoom(zoom, detents, fine)
 
-            JogMode.MOVE -> moveSelectedBy(detents)
+            JogMode.MOVE -> moveSelectedByFrames(
+                JogMath.moveFrames(detents, speed, fine, jogMultiplier),
+            )
+        }
+    }
+
+    /** Free movement: preserve gaps, clamp against neighbours, one frame grid. */
+    fun moveSelectedByFrames(frames: Long) {
+        if (frames == 0L) return
+        val trackId = selectedTrackId
+        val clipId = selectedClipId
+        if (trackId == null || clipId == null) {
+            status = "Select a clip to move"
+            return
+        }
+        val clip = project.track(trackId)?.clips?.firstOrNull { it.id == clipId } ?: return
+        val startFrame = project.fps.microsToFrame(clip.start.value)
+        val newStart = Micros(project.fps.framesToMicros(startFrame + frames).value)
+        val before = project
+        edit { it.moveClipTo(trackId, clipId, newStart) }
+        if (project != before) {
+            playing = false
+            status = "Moved ${if (frames > 0) "+" else ""}${frames}f"
         }
     }
 
