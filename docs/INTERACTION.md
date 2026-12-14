@@ -136,8 +136,8 @@ Add a **Transform** inspector for the selected clip:
 - Import detects PQ, HLG or BT.2020 and tags the clip **HDR**.
 - Preview, MP4/WebM and GIF tone-map each HDR layer to SDR independently;
   overlays/transitions keep per-layer HDR handling.
-- The 8-bit HLG/PQ path is device-verified. True 10-bit HDR10 requires a
-  Main10-capable decoder; the RMX3760 exposes none.
+- 8-bit HLG/PQ is verified on the phone; true 10-bit AV1 HDR10 is verified on
+  the tablet. HEVC Main10 is unavailable on both current devices.
 
 ## 6. Subtitles
 
@@ -160,9 +160,9 @@ Add a **Transform** inspector for the selected clip:
   export. Starting a second export while one is running is ignored.
 - Android 13+ asks for notification permission when the export dialog opens;
   denying it does not block the export itself.
-- The export dialog offers MP4, GIF, and — when the device exposes a VP9
-  encoder — WebM. GIF is capped at 480 px/10 fps/15 s; WebM is silent. WebM is
-  disabled with an explanation when unsupported.
+- The export dialog offers MP4, GIF, and — when the device exposes both VP8 and
+  Opus encoders — WebM with 48 kHz stereo audio. GIF is capped at 480 px/10 fps
+  /15 s. WebM is disabled with an explanation when unsupported.
 - MP4/WebM frame-rate presets are project, 24, 25 or 30 fps. 60 fps is omitted
   because the encoder surface drops frames on the test phone.
 - Cancel is available from the progress notification and the status banner.
@@ -175,5 +175,5 @@ Add a **Transform** inspector for the selected clip:
 1. Drag reordering and snap-to-cut/playhead.
 2. Subtitle cue list with overlap warnings and SRT export.
 3. Media relink flow and real thumbnail/waveform caches.
-4. Opus/WebM audio, 10-bit HDR10 verification and a wider device matrix.
+4. HEVC Main10 HDR10 verification and a wider device matrix.
 5. Play Store listing and a faster-than-real-time export path.

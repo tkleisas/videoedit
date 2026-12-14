@@ -13,6 +13,7 @@ import android.util.Log
 import com.tkleisas.videoedit.audio.AacEncoder
 import com.tkleisas.videoedit.audio.AudioMixdown
 import com.tkleisas.videoedit.audio.EncodedAudio
+import com.tkleisas.videoedit.audio.OpusEncoder
 import com.tkleisas.videoedit.domain.Clip
 import com.tkleisas.videoedit.domain.ExportPlan
 import com.tkleisas.videoedit.domain.Project
@@ -82,8 +83,8 @@ class VideoExporter(private val context: Context) {
         val overlayTrack = videoTracks.getOrNull(1)
 
         val exportFormat = options?.format ?: ExportFormat.MP4
-        if (exportFormat == ExportFormat.WEBM && !ExportCapabilities.supportsVp9) {
-            error("WebM VP9 encoding is not available on this device")
+        if (exportFormat == ExportFormat.WEBM && !ExportCapabilities.supportsWebm) {
+            error("WebM needs VP8 and Opus encoders, which this device does not expose")
         }
         val width = (options?.width ?: project.canvas.width) and 1.inv()
         val height = (options?.height ?: project.canvas.height) and 1.inv()
@@ -139,7 +140,11 @@ class VideoExporter(private val context: Context) {
             if (audioSources && exportFormat.hasAudio) {
                 encodedAudio = runCatching {
                     AudioMixdown(context).render(project, audioWav).getOrThrow()
-                    AacEncoder().encode(audioWav)
+                    if (exportFormat == ExportFormat.WEBM) {
+                        OpusEncoder().encode(audioWav)
+                    } else {
+                        AacEncoder().encode(audioWav)
+                    }
                 }.onFailure { error ->
                     Log.w(TAG, "audio mixdown failed: ${error.message}")
                 }.getOrNull()

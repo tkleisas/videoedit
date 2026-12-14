@@ -16,7 +16,7 @@ enum class ExportFormat(
     val hasAudio: Boolean,
 ) {
     MP4("MP4", "mp4", "", true),
-    WEBM("WEBM", "webm", "video/x-vp9", false),
+    WEBM("WEBM", "webm", "video/x-vnd.on2.vp8", true),
     GIF("GIF", "gif", "", false),
 }
 
@@ -37,7 +37,7 @@ data class ExportOptions(
     /** Null keeps the project/timeline fps. */
     val fps: Fps? = null,
 ) {
-    /** MP4 follows the codec picker; WebM always uses VP9. */
+    /** MP4 follows the codec picker; WebM uses VP8 + Opus. */
     val videoMime: String
         get() = if (format == ExportFormat.WEBM) format.videoMime else codec.mimeType
 

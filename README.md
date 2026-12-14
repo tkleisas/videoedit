@@ -7,11 +7,11 @@ A local-first video editor for Android phones and tablets, built with Kotlin,
 Jetpack Compose and a native C++ GL renderer. The jog dial is a primary input:
 scrub, trim and zoom without leaving the timeline.
 
-**Status: 1.1.0.** The adaptive Compose shell, immutable timeline model, undo,
+**Status: 1.2.0.** The adaptive Compose shell, immutable timeline model, undo,
 jog interaction, project persistence, SAF import, trim handles, native
-MediaCodec → SurfaceTexture → GL preview, audio, transitions, PiP/overlay and
-MP4/GIF export are working on physical phones and tablets; WebM/VP9 is
-capability-gated. No network access, accounts or analytics.
+MediaCodec → SurfaceTexture → GL preview, audio, transitions, PiP/overlay,
+MP4/GIF and WebM/VP8+Opus export are working on physical phones and tablets.
+No network access, accounts or analytics.
 
 ```
 Landscape / tablet
@@ -60,17 +60,18 @@ Landscape / tablet
   canvas, project/24/25/30 fps, AAC audio. Project content is letterboxed into
   the chosen canvas. 60 fps is not offered because this encoder path drops
   frames above 30.
-- MP4, WebM/VP9 or GIF output. WebM is silent in this build and is offered only
-  when the device exposes a VP9 encoder; the RMX3760 test phone has no
-  VP8/VP9 encoder, so it disables the option with an explanation.
+- MP4, WebM/VP8+Opus or GIF output. WebM is offered only when the device
+  exposes both a VP8 encoder and an Opus encoder; it carries 48 kHz stereo
+  audio and is verified on the TB361FU tablet.
 - GIF export uses the same native render graph with an offscreen ImageReader:
   a 480 px short-side cap (854×480 for 16:9), 10 fps, fixed 256-colour palette,
   15 s max, silent. Subtitle burn-in and PiP are included.
 - HDR sources are detected at import (PQ/HLG transfer or BT.2020 primaries),
   tagged **HDR** on the clip and in the import status. The native shader
-  tone-maps PQ/HLG/BT.2020 to SDR in preview, MP4, GIF and overlay layers, with
-  BT.2020→BT.709 conversion. 8-bit HLG and PQ clips are device-verified; true
-  10-bit HDR10 needs a device with a Main10 decoder.
+  tone-maps PQ/HLG/BT.2020 to SDR in preview, MP4, WebM, GIF and overlay
+  layers, with BT.2020→BT.709 conversion. 8-bit HLG/PQ clips and a true 10-bit
+  AV1 HDR10 clip are device-verified; HEVC Main10 remains unavailable on both
+  test devices.
 - Export is owned by an application-level controller and a media-processing
   foreground service, with an ongoing progress notification; it keeps running
   when the editor is backgrounded or the activity is recreated. Cancel from the
@@ -95,19 +96,19 @@ Landscape / tablet
 
 ## Known limitations
 
-- HDR (PQ/HLG/BT.2020) sources are tone-mapped to SDR. The RMX3760 exposes no
-  HEVC Main10 decoder, so true 10-bit HDR10 playback/export is unverified; the
-  verified HDR path uses 8-bit HLG/PQ metadata. HLG/PQ curves are a compact
+- HDR (PQ/HLG/BT.2020) sources are tone-mapped to SDR. 8-bit HLG/PQ and true
+  10-bit AV1 HDR10 are verified; the RMX3760 and TB361FU expose no HEVC Main10
+  decoder, so HEVC HDR10 playback is unverified. HLG/PQ curves are a compact
   single-pass tone map, not a colour-managed HDR pipeline.
-- WebM is silent and only offered when the device exposes a VP9 encoder; the
-  RMX3760 has none. MP4 is the fully verified path.
+- WebM requires both VP8 and Opus encoders. It is verified on TB361FU; MP4
+  remains the most portable option and is the fully verified path everywhere.
 - MP4 export is real-time paced to avoid encoder-surface frame drops. Output
   fps is limited to project/24/25/30; 60 fps drops frames on the test phone.
 - Audio mixdown is capped at 10 minutes, and clip speed != 1 is not pitch/time
   stretched yet.
 - One base video track plus one overlay track; V2 is hidden while a V1
   transition owns both decoders.
-- An Opus/WebM audio path, a wider device lab and the Play Store listing
+- A wider device lab, HEVC Main10 HDR10 verification and the Play Store listing
   remain future work.
 
 ## Build
@@ -134,8 +135,9 @@ Testing policy: [TESTING.md](TESTING.md). Architecture and release process:
 
 ## Releases
 
-Latest: [v1.1.0](https://github.com/tkleisas/videoedit/releases/tag/v1.1.0)
-(HDR tone mapping). Versioning is SemVer from annotated tags. Pushing a `vMAJOR.MINOR.PATCH` tag
+Latest: [v1.2.0](https://github.com/tkleisas/videoedit/releases/tag/v1.2.0)
+(WebM/VP8+Opus and 10-bit AV1 HDR10 verification). Versioning is SemVer from
+annotated tags. Pushing a `vMAJOR.MINOR.PATCH` tag
 builds signed release artifacts and publishes a GitHub Release:
 
 ```bash

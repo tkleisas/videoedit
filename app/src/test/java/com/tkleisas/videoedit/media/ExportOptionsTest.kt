@@ -71,16 +71,16 @@ class ExportOptionsTest {
     }
 
     @Test
-    fun webm_uses_vp8_without_audio() {
+    fun webm_uses_vp8_and_audio() {
         val options = ExportOptions.forProject(
             project(CanvasSpec.Landscape1080p),
             shortSide = 720,
             codec = ExportCodec.HEVC,
             format = ExportFormat.WEBM,
         )
-        assertEquals("video/x-vp9", options.videoMime)
+        assertEquals("video/x-vnd.on2.vp8", options.videoMime)
         assertEquals("webm", options.format.extension)
-        assertFalse(options.hasAudio)
+        assertTrue(options.hasAudio)
     }
 
     @Test

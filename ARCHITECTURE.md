@@ -1,10 +1,11 @@
 # Architecture
 
-Status: **1.1.0**. The Compose shell, timeline model, jog interaction, native
+Status: **1.2.0**. The Compose shell, timeline model, jog interaction, native
 EGL/GLES preview, persistence, SAF import, trim, render plans, hardware decode,
 audio mixdown, transitions, PiP/overlay, HDR tone mapping and MP4/WebM/GIF
-export are in place and verified on physical phones and tablets. Opus/WebM
-audio, a wider device lab and the Play Store listing remain future work.
+export are in place and verified on physical phones and tablets. A wider device
+lab, HEVC Main10 HDR10 verification and the Play Store listing remain future
+work.
 
 ## Product decisions
 
@@ -13,7 +14,7 @@ audio, a wider device lab and the Play Store listing remain future work.
 | Platform | Android phones and tablets, minSdk 29, targetSdk 36, arm64-v8a first |
 | UI | Jetpack Compose, adaptive landscape/portrait and tablet layouts |
 | Preview | Native C++ GL compositor (`TextureView` → EGL → GLES 3.0), not a player trick |
-| Export | Same render graph as preview: MP4/H.264/HEVC/AAC, WebM/VP9 (silent, encoder-dependent), GIF/ImageReader |
+| Export | Same render graph as preview: MP4/H.264/HEVC/AAC, WebM/VP8+Opus (encoder-dependent), GIF/ImageReader |
 | Scope | Base V1 + optional PiP V2, one audio track, cuts, trim, split, transitions, subtitles, HDR tone mapping |
 | Time | Integer microseconds + rational frame rate; no float seconds for edits |
 | Media access | SAF `OpenDocument` + persistable URIs; Photo Picker/MediaStore browser planned |
@@ -174,9 +175,9 @@ responsive on 4K sources; export always reads originals.
 
 **Export:** the same graph renders at the selected output fps into a MediaCodec
 encoder input surface. `eglPresentationTimeANDROID` sets PTS. Audio is mixed
-offline to a WAV (10-minute cap), encoded to AAC-LC and muxed with MP4. HEVC is
-supported; WebM/VP9 is capability-gated and silent; GIF uses an ImageReader and
-software LZW. FFmpeg is not linked in this build.
+offline to a WAV (10-minute cap), encoded to AAC-LC for MP4 or Opus for WebM.
+HEVC is supported; WebM/VP8+Opus is capability-gated; GIF uses an ImageReader
+and software LZW. FFmpeg is not linked in this build.
 
 ## Preview, scrub and export flows
 
@@ -212,10 +213,10 @@ software LZW. FFmpeg is not linked in this build.
   a new source frame when output fps exceeds source fps. 60 fps is not exposed
   because the encoder input surface drops frames above 30 on the test phone.
 - **Containers:** MP4 carries H.264/HEVC video plus AAC-LC audio. WebM uses
-  `MediaMuxer`'s WebM output and VP9 video; it is silent in this build because
-  Opus encoding is not wired yet. `ExportCapabilities` probes
-  `MediaCodec.createEncoderByType("video/x-vp9")` and the export dialog disables
-  WebM when the device has no encoder (the RMX3760 test phone does not).
+  `MediaMuxer`'s WebM output, VP8 video (`video/x-vnd.on2.vp8`) and Opus audio
+  (`audio/opus`) at 48 kHz stereo. `ExportCapabilities` probes both encoders and
+  disables WebM when either is missing. Verified on TB361FU; MP4 remains the
+  most portable path.
 - **GIF:** `GifExporter` opens the same `ExportSession` against an
   `ImageReader` RGBA surface instead of an encoder, disables real-time pacing,
   reads each rendered frame, quantizes to a fixed 3-3-2 palette and streams it
@@ -253,9 +254,10 @@ software LZW. FFmpeg is not linked in this build.
   kind through preview and export. The fragment shader applies the PQ EOTF
   (100-nit Reinhard reference), HLG inverse OETF + 1.2 OOTF, or BT.2020 SDR
   transfer, converts BT.2020→BT.709 in linear light and writes sRGB. Verified
-  with 8-bit HLG/PQ clips on the RMX3760; its decoder list exposes only HEVC
-  Main/MainStill, so true 10-bit HDR10 is unverified. A heavier colour-managed
-  tone map remains future work.
+  with 8-bit HLG/PQ clips on the RMX3760 and a true 10-bit AV1 HDR10 clip on
+  TB361FU (software AV1 decoder). Both devices expose only HEVC Main/MainStill,
+  so HEVC Main10 HDR10 remains unverified. A heavier colour-managed tone map
+  remains future work.
 - **Proxies:** Media3 Transformer generates a 720p H.264/AAC proxy after
   importing a source whose long side exceeds 1280 px. The proxy path is stored
   on `MediaRef.proxyUri`; preview prefers it, export always reads the original.
@@ -312,7 +314,7 @@ TDD is mandatory for pure logic and bug fixes. The full policy is in
 
 - Exact tag `v1.2.3` → version name `1.2.3`, code `10203000` plus commit offset.
 - Commits after a tag → `1.2.3+N.gHASH` build metadata.
-- No git → `VERSION` fallback (`1.1.0`).
+- No git → `VERSION` fallback (`1.2.0`).
 - VersionCode = `major*10,000,000 + minor*100,000 + patch*1,000 + commits`
   (commits capped at 999).
 
@@ -345,7 +347,8 @@ Without the secrets the build falls back to the debug key and prints a warning.
 | 0.18–0.20 | Adaptive icon, safe-area guides, fps presets, proxy LRU — done |
 | 1.0 | Local-first feature set and release documentation — done |
 | 1.1 | HDR PQ/HLG/BT.2020 tone mapping in preview/export — done |
-| Future | 10-bit HDR10 verification, Opus/WebM audio, 60 fps backpressure, relink/thumbnails/real waveforms, device lab, Play listing |
+| 1.2 | WebM/VP8+Opus export, 10-bit AV1 HDR10 verification — done |
+| Future | HEVC Main10 HDR10 verification, 60 fps backpressure, relink/thumbnails/real waveforms, device lab, Play listing |
 
 ## Known risks
 

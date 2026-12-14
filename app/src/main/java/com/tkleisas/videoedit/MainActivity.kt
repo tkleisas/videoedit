@@ -1,5 +1,6 @@
 package com.tkleisas.videoedit
 
+import android.media.MediaCodec
 import android.media.MediaCodecInfo
 import android.media.MediaCodecList
 import android.media.MediaFormat
@@ -70,6 +71,22 @@ class MainActivity : ComponentActivity() {
                             "types=${info.supportedTypes.joinToString()} hevcProfiles=$profiles",
                     )
                 }
+            list.codecInfos
+                .filter { it.isEncoder }
+                .forEach { info ->
+                    Log.i(
+                        "VideoEditCodec",
+                        "encoder ${info.name} hw=${info.isHardwareAccelerated} " +
+                            "types=${info.supportedTypes.joinToString()}",
+                    )
+                }
+            for (mime in listOf("video/x-vp9", "audio/opus", "video/av01")) {
+                val available = runCatching {
+                    MediaCodec.createEncoderByType(mime).release()
+                    true
+                }.getOrDefault(false)
+                Log.i("VideoEditCodec", "encoder available $mime=$available")
+            }
             val hevcFormat = MediaFormat.createVideoFormat(
                 MediaFormat.MIMETYPE_VIDEO_HEVC,
                 1280,

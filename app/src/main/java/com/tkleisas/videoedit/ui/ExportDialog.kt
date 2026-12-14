@@ -41,7 +41,7 @@ fun ExportDialog(
     var aspect by remember { mutableStateOf(ExportAspect.PROJECT) }
     var format by remember { mutableStateOf(ExportFormat.MP4) }
     var fps by remember { mutableStateOf<Fps?>(null) }
-    val webmSupported = remember { ExportCapabilities.supportsVp9 }
+    val webmSupported = remember { ExportCapabilities.supportsWebm }
     val options = ExportOptions.forProject(project, shortSide, codec, aspect, format, fps)
 
     AlertDialog(
@@ -76,7 +76,7 @@ fun ExportDialog(
                 }
                 if (!webmSupported) {
                     Text(
-                        text = "WebM needs a VP9 encoder; unavailable here",
+                        text = "WebM needs VP8 + Opus encoders; unavailable here",
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         fontSize = 8.sp,
                         fontFamily = FontFamily.Monospace,
@@ -138,7 +138,7 @@ fun ExportDialog(
                 )
                 when (format) {
                     ExportFormat.WEBM -> Text(
-                        text = "VP9  ·  WebM export is silent",
+                        text = "VP8 + Opus 48 kHz",
                         color = MaterialTheme.colorScheme.onSurface,
                         fontSize = 9.sp,
                         fontFamily = FontFamily.Monospace,
@@ -199,11 +199,14 @@ fun ExportDialog(
                         format == ExportFormat.GIF ->
                             "OUTPUT  ${options.width} × ${options.height}  ·  10 fps"
 
+                        format == ExportFormat.WEBM ->
+                            "OUTPUT  ${options.width} × ${options.height}  ·  VP8 + Opus"
+
                         options.hasAudio ->
                             "OUTPUT  ${options.width} × ${options.height}  ·  48 kHz AAC"
 
                         else ->
-                            "OUTPUT  ${options.width} × ${options.height}  ·  VP9"
+                            "OUTPUT  ${options.width} × ${options.height}  ·  ${options.codec.label}"
                     },
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     fontSize = 9.sp,

@@ -70,7 +70,7 @@ Rules:
   decoder rotation, target/preroll selection, coalesced source commands.
 - `ExportPlanTest`: frame count, NTSC timestamps, tail coverage.
 - `ExportOptionsTest`: 1080p/720p and 16:9/9:16/1:1/4:5 dimensions, MP4 codec
-  MIME/audio, WebM VP9/silent selection, the GIF 480 px cap, and fps override.
+  MIME/audio, WebM VP8+Opus selection, the GIF 480 px cap, and fps override.
 - `GifEncoderTest`: GIF89a header/palette/loop, a mini GIF reader with LZW
   decoding for known pixels and frame count, one-pixel frames, and a 96×96
   frame that forces LZW code-size growth (the case that broke ffmpeg/Pillow
@@ -96,9 +96,10 @@ Rules:
 - `texture_rotation_test` (C++): display aspect and centered texture transforms
   for 0°, 90°, 180° and 270° metadata rotation.
 - Device smoke test: SAF import, MediaCodec decode, scrub, trim, playback,
-  persistence, audio/AAC, transitions, PiP, GIF, HDR tone mapping, 24 fps and
-  background export verified on TB361FU and RMX3760. Latest release v1.1.0 is
-  installed on RMX3760. See [docs/DEVICE_SMOKE_TEST.md](docs/DEVICE_SMOKE_TEST.md).
+  persistence, audio/AAC, transitions, PiP, GIF, HDR (including 10-bit AV1),
+  WebM/VP8+Opus, 24 fps and background export verified on TB361FU and RMX3760.
+  Latest release v1.1.0 is installed on RMX3760; v1.2.0 adds WebM audio. See
+  [docs/DEVICE_SMOKE_TEST.md](docs/DEVICE_SMOKE_TEST.md).
 
 ## Running
 

@@ -1,7 +1,7 @@
 # 0004: Render-path and audio refinements after 1.1
 
 Date: 2026-12-13
-Status: Accepted
+Status: Partially superseded by ADR 0005 (WebM audio)
 
 ## Context
 

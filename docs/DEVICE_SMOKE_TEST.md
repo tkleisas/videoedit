@@ -3,16 +3,17 @@
 Run this on a physical device after renderer or media changes. Record the
 device, OS, clip and observed result in the PR.
 
-## Latest release verification (v1.1.0, RMX3760)
+## Latest release verification (v1.2.0, TB361FU + RMX3760)
 
 | Field | Value |
 |---|---|
-| Device | RMX3760 phone, 720×1600, Android 15 (API 35) |
-| Version | `versionName=1.1.0`, `versionCode=10100000` |
-| Install | signed release APK installed over v1.0.0 without uninstalling |
+| Devices | TB361FU tablet (Android 16, 2560×1600); RMX3760 phone (Android 15) |
+| Version | `versionName=1.2.0` |
+| Install | signed release APK installed over the previous stable release |
 | Signer | `CN=VideoEdit, OU=Release, O=tkleisas, C=GR` |
-| HDR | 8-bit HLG gray 128 → ~155 in preview and exported frame; 8-bit PQ pattern preview/export |
-| Decode limit | HEVC profiles 1/4 only; no Main10 decoder, so true 10-bit HDR10 unverified |
+| WebM | TB361FU: VP8 1280×720/30 fps + Opus 48 kHz stereo, 21.04 s, audible audio |
+| HDR | True 10-bit AV1 HDR10 (PQ/BT.2020) decoded and tone-mapped on TB361FU; 8-bit HLG/PQ on RMX3760 |
+| Decode limit | HEVC profiles Main/MainStill only on both devices; no HEVC Main10 |
 | Other | GIF, 24 fps, background export, cancellation, PiP, slide/dip, adaptive icon and safe-area guides verified |
 
 ## Cumulative device checks
@@ -61,15 +62,15 @@ release.
 | Slide export | 720p MP4 frame at 25.95 s shows the incoming test2 bars on the right with a clean seam |
 | Transition audio | 720p export: 0.2 s RMS around the 18 s cut is about 3 dB below the steady clip; 26 s cut is about 4 dB below |
 | Background export | started a 32 s export, pressed Home after 3 s; `dumpsys activity services` showed ExportService foreground with type `0x2000`; the 13.4 MB MP4 completed and probed at 32.04 s |
-| WebM capability | RMX3760: `video/x-vp8` and `video/x-vp9` encoder creation both returned NAME_NOT_FOUND; the export dialog disables WEBM and MP4 export still works |
+| WebM export | TB361FU: WebM 1280×720 VP8/30 fps + Opus 48 kHz stereo, 21.04 s; `ffprobe` reports matroska/webm with audible audio |
 | Export cancel | started a 720p MP4 export, tapped CANCEL in the banner at 7%; status showed **Export cancelled**, the service stopped, and the destination stayed 0 bytes |
 | GIF export | 12 s project → 854×480 GIF, 10 fps, 120 frames, 1.79 MB; `ffprobe` reports gif/10 fps and no LZW errors; frame at 3 s shows video plus burnt-in subtitle |
 | HDR detection | generated 1280×720 HEVC PQ/BT.2020 clips; imported clip JSON has `isHdr=true`/`hdrKind`, and the timeline shows the **HDR** label |
 | HDR tone map | 8-bit HLG gray (128 source) previews and exports at ~155; 8-bit PQ pattern previews/exports with mapped primaries; `hdrKind` reaches the shader in preview and export |
-| HDR decode limits | codec probe lists HEVC profiles 1/4 only (Main/MainStill); the 10-bit Main10 PQ clip produced no frames on this phone |
+| HDR decode limits | both devices list HEVC profiles 1/4 only (Main/MainStill); true 10-bit verification uses AV1 (software decoder) instead |
 | Branding/guides | adaptive icon shows the teal jog ring/amber play mark; Settings → Safe-area guides draws the 90% teal rectangle over the preview |
 | Export fps | selected 24 fps on a 30 fps timeline: 1280×720, `avg_frame_rate=24/1`, 288 frames, 12.05 s |
-| Release signing | v0.20.0 → v1.0.0 → v1.1.0 installed in place; v1.1.0 versionCode 10,100,000; signer `CN=VideoEdit, OU=Release, O=tkleisas, C=GR` |
+| Release signing | v0.20.0 → v1.0.0 → v1.1.0 → v1.2.0 installed in place; v1.2.0 versionCode 10,200,000; signer `CN=VideoEdit, OU=Release, O=tkleisas, C=GR` |
 
 ## Procedure
 
@@ -138,10 +139,11 @@ release.
 
 - Export is real-time paced to avoid encoder-surface frame drops; 60 fps output
   is not offered because it exceeds that budget on the test phone.
-- HDR is tone-mapped to SDR; true 10-bit HDR10 needs a Main10 decoder (absent on
-  RMX3760). VFR is sampled by project time, not normalized.
+- HDR is tone-mapped to SDR. 10-bit AV1 HDR10 is verified; HEVC Main10 is absent
+  on both current devices. VFR is sampled by project time, not normalized.
 - V2 overlay is hidden while a V1 transition owns both decoders.
-- WebM is silent and unavailable on devices without a VP9 encoder.
+- WebM requires VP8 + Opus encoders; it is verified on TB361FU but the option is
+  hidden where either encoder is missing.
 - Audio mixdown is capped at 10 minutes; clip speed != 1 is not time-stretched.
 - Missing media falls back to the test pattern; an explicit relink flow and
   real thumbnails/waveforms are not implemented.
