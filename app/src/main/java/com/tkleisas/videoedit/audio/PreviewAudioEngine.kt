@@ -35,6 +35,7 @@ class PreviewAudioEngine(private val context: Context) {
                 continue
             }
             val entry = entries[layer.clipId] ?: createEntry(layer) ?: continue
+            entry.initialSourceUs = layer.sourceUs
             entry.player.setVolume(layer.gain.coerceIn(0f, 1f), layer.gain.coerceIn(0f, 1f))
 
             if (!entry.prepared) {

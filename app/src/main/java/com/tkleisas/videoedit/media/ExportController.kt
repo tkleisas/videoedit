@@ -102,10 +102,11 @@ object ExportController {
 
     /** Cancel the running job and remove the foreground notification. */
     fun cancel(context: Context) {
-        if (!busy.compareAndSet(true, false)) return
+        if (!busy.get()) return
         val appContext = context.applicationContext
         job?.cancel()
-        job = null
+        // Keep busy=true until the cancelled job reaches its finally block and
+        // finishes encoder/muxer cleanup; a rapid restart must not race it.
         if (_state.value.running) {
             _state.value = State(
                 running = false,

@@ -9,10 +9,16 @@ import android.media.MediaCodec
  */
 object ExportCapabilities {
 
-    val supportsWebm: Boolean by lazy {
-        supportsEncoder(ExportFormat.WEBM.videoMime) &&
-            supportsEncoder(android.media.MediaFormat.MIMETYPE_AUDIO_OPUS)
+    val supportsVp8: Boolean by lazy {
+        supportsEncoder(ExportFormat.WEBM.videoMime)
     }
+
+    val supportsOpus: Boolean by lazy {
+        supportsEncoder(android.media.MediaFormat.MIMETYPE_AUDIO_OPUS)
+    }
+
+    fun supportsWebm(needsAudio: Boolean): Boolean =
+        supportsVp8 && (!needsAudio || supportsOpus)
 
     private fun supportsEncoder(mime: String): Boolean = runCatching {
         MediaCodec.createEncoderByType(mime).release()

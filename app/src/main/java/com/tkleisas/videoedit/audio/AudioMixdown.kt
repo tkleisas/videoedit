@@ -13,6 +13,8 @@ import com.tkleisas.videoedit.domain.Transition
 import com.tkleisas.videoedit.domain.TransitionAudio
 import com.tkleisas.videoedit.domain.duration
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import java.io.BufferedOutputStream
 import java.io.File
@@ -106,6 +108,7 @@ class AudioMixdown(private val context: Context) {
                 }
 
                 TrackKind.VIDEO -> {
+                    if (track.muted) continue
                     val clipStarts = track.clips.associate { it.id to it.start.value }
                     track.clips.forEach { clip ->
                         if (!clip.media.hasAudio) return@forEach
@@ -145,7 +148,7 @@ class AudioMixdown(private val context: Context) {
      * Decodes the requested source range and linearly resamples it to 48 kHz
      * stereo. Returns interleaved shorts.
      */
-    private fun decodeClip(spec: Spec): ShortArray? {
+    private suspend fun decodeClip(spec: Spec): ShortArray? {
         val extractor = MediaExtractor()
         var codec: MediaCodec? = null
         try {
@@ -186,6 +189,7 @@ class AudioMixdown(private val context: Context) {
             val deadline = System.currentTimeMillis() + 60_000L
 
             while (!outputEos && !stop && System.currentTimeMillis() < deadline) {
+                currentCoroutineContext().ensureActive()
                 if (!inputEos) {
                     val inIndex = codec.dequeueInputBuffer(5_000L)
                     if (inIndex >= 0) {
@@ -237,19 +241,24 @@ class AudioMixdown(private val context: Context) {
                             for (frame in 0 until frames) {
                                 val sourceUs = info.presentationTimeUs +
                                     (frame.toDouble() / rate * 1_000_000.0).toLong()
-                                if (sourceUs < spec.sourceInUs) continue
-                                if (sourceUs >= spec.sourceOutUs) {
-                                    stop = true
-                                    break
-                                }
+                                // Consume the whole frame before the preroll check;
+                                // otherwise skipped frames leave the buffer pointer
+                                // in the wrong place.
                                 var left = 0f
                                 var right = 0f
                                 if (encoding == AudioFormat.ENCODING_PCM_FLOAT) {
                                     left = buffer.getFloat()
-                                    right = if (channels > 1) buffer.getFloat() else left
+                                    if (channels > 1) right = buffer.getFloat() else right = left
+                                    repeat((channels - 2).coerceAtLeast(0)) { buffer.getFloat() }
                                 } else {
                                     left = buffer.getShort() / 32768f
-                                    right = if (channels > 1) buffer.getShort() / 32768f else left
+                                    if (channels > 1) right = buffer.getShort() / 32768f else right = left
+                                    repeat((channels - 2).coerceAtLeast(0)) { buffer.getShort() }
+                                }
+                                if (sourceUs < spec.sourceInUs) continue
+                                if (sourceUs >= spec.sourceOutUs) {
+                                    stop = true
+                                    break
                                 }
                                 sourceSamples.add(left, right)
                             }

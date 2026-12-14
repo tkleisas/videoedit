@@ -8,7 +8,6 @@ import android.net.Uri
 import android.os.ParcelFileDescriptor
 import android.util.Log
 import com.tkleisas.videoedit.domain.Clip
-import com.tkleisas.videoedit.domain.ExportPlan
 import com.tkleisas.videoedit.domain.Project
 import com.tkleisas.videoedit.domain.SubtitlePlan
 import com.tkleisas.videoedit.domain.TrackKind
@@ -21,8 +20,6 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import java.util.UUID
 import kotlin.coroutines.coroutineContext
-import kotlin.math.max
-import kotlin.math.roundToInt
 
 /**
  * GIF export through the same native render graph. Frames are rendered into an
@@ -93,11 +90,8 @@ class GifExporter(private val context: Context) {
             .sortedBy { (clip, _) -> clip.start.value }
         require(exportClips.isNotEmpty()) { "No decodable clips to export" }
 
-        val projectFps = project.fps.num.toDouble() / project.fps.den
-        val step = max(1, (projectFps / GIF_FPS).roundToInt())
-        val frameCount = ExportPlan.frameCount(durationUs, project.fps)
-        val gifFrames = ((frameCount + step - 1) / step).coerceAtLeast(1L)
-        val delayCs = max(1, (100.0 * step / projectFps).roundToInt())
+        val gifFrames = GifTiming.frameCount(durationUs)
+        val delayCs = GifTiming.DELAY_CS
 
         val prepared = mutableListOf<PreparedClip>()
         val reader = ImageReader.newInstance(width, height, PixelFormat.RGBA_8888, 2)
@@ -141,6 +135,7 @@ class GifExporter(private val context: Context) {
                     timelineStartUs = preparedClip.clip.start.value,
                     sourceInUs = preparedClip.clip.sourceIn.value,
                     sourceOutUs = preparedClip.clip.sourceOut.value,
+                    sourceDurationUs = preparedClip.clip.media.duration.value,
                     speed = preparedClip.clip.speed,
                     surfaceTexture = preparedClip.surfaceTexture,
                     aspect = preparedClip.clip.media.displayAspectRatio,
@@ -165,10 +160,9 @@ class GifExporter(private val context: Context) {
             var activeSubtitleId: String? = null
             var written = 0L
 
-            val stepLong = step.toLong()
-            for (frame in 0L until frameCount step stepLong) {
+            for (index in 0L until gifFrames) {
                 coroutineContext.ensureActive()
-                val timeUs = ExportPlan.timeUsForFrame(frame, project.fps)
+                val timeUs = GifTiming.timeUs(index)
                 val activeSubtitle = SubtitlePlan.activeAt(subtitleCues, timeUs)
                 if (activeSubtitle?.id != activeSubtitleId) {
                     activeSubtitleId = activeSubtitle?.id
@@ -185,11 +179,11 @@ class GifExporter(private val context: Context) {
                         timeUs = timeUs,
                         presentationTimeNs = timeUs * 1_000L,
                     ),
-                ) { "GIF renderer failed at frame $frame" }
+                ) { "GIF renderer failed at frame $index" }
 
                 val image = acquireImage(reader)
                 if (image == null) {
-                    Log.w(TAG, "no ImageReader buffer for frame $frame")
+                    Log.w(TAG, "no ImageReader buffer for frame $index")
                 } else {
                     try {
                         encoder.addFrame(readArgb(image, width, height), delayCs)
@@ -198,7 +192,7 @@ class GifExporter(private val context: Context) {
                     }
                 }
                 written++
-                if (frame == 0L || written % 5L == 0L || frame + step >= frameCount) {
+                if (index == 0L || written % 5L == 0L || index == gifFrames - 1L) {
                     onProgress((written * 100 / gifFrames).toInt().coerceIn(0, 100))
                 }
             }
@@ -290,7 +284,6 @@ class GifExporter(private val context: Context) {
 
     private companion object {
         const val TAG = "VideoEditGif"
-        const val GIF_FPS = 10.0
         const val MAX_DURATION_US = 15_000_000L
     }
 }

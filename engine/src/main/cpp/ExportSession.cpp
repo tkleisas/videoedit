@@ -64,6 +64,7 @@ bool ExportSession::addClip(
     int64_t timelineStartUs,
     int64_t sourceInUs,
     int64_t sourceOutUs,
+    int64_t sourceDurationUs,
     double speed,
     ASurfaceTexture* surfaceTexture,
     float aspect,
@@ -86,6 +87,7 @@ bool ExportSession::addClip(
         clampedLayerTransform(transform),
         overlay,
         hdrKind,
+        sourceDurationUs,
     });
     return true;
 }
@@ -155,13 +157,21 @@ bool ExportSession::renderSource(
     int index,
     int64_t timeUs,
     float opacity,
-    CompositeLayer* out
+    CompositeLayer* out,
+    bool allowHandles
 ) {
     std::unique_ptr<VideoSource>& source =
         index == activeClipA_ ? sourceA_ : sourceB_;
     if (source == nullptr) return false;
     const ExportClip& clip = clips_[static_cast<size_t>(index)];
-    const int64_t sourceUs = sourceUsAt(clip.timing, timeUs);
+    int64_t sourceUs = sourceUsAt(clip.timing, timeUs);
+    if (allowHandles) {
+        const int64_t offset = timeUs - clip.timing.startUs;
+        const int64_t extended = clip.timing.sourceInUs +
+            static_cast<int64_t>(static_cast<double>(offset) * clip.timing.speed);
+        const int64_t end = std::max<int64_t>(clip.sourceDurationUs - 1, 0);
+        sourceUs = std::min(std::max(extended, 0L), end);
+    }
     if (source->renderFrameAt(sourceUs)) {
         for (int attempt = 0; attempt < kTexturePollAttempts; ++attempt) {
             if (source->updateTexture()) break;
@@ -225,7 +235,12 @@ bool ExportSession::renderFrame(int64_t timeUs, int64_t presentationTimeNs) {
             }
             if (!activateClip(transition->toIndex, true)) {
                 // Fall back to the outgoing clip alone.
-                if (renderSource(transition->fromIndex, timeUs, 1.f, &layers[layerCount])) {
+                if (renderSource(
+                        transition->fromIndex,
+                        timeUs,
+                        1.f,
+                        &layers[layerCount],
+                        true)) {
                     layerCount++;
                 }
                 inTransition_ = false;
@@ -260,14 +275,16 @@ bool ExportSession::renderFrame(int64_t timeUs, int64_t presentationTimeNs) {
                     transition->fromIndex,
                     timeUs,
                     fromOpacity,
-                    &layers[layerCount])) {
+                    &layers[layerCount],
+                    true)) {
                 layerCount++;
             }
             if (renderSource(
                     transition->toIndex,
                     timeUs,
                     toOpacity,
-                    &layers[layerCount])) {
+                    &layers[layerCount],
+                    true)) {
                 layers[layerCount].effect = effect;
                 layers[layerCount].effectProgress = progress;
                 layerCount++;

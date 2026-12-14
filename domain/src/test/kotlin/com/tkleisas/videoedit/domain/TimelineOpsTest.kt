@@ -242,6 +242,16 @@ class TimelineOpsTest {
     }
 
     @Test
+    fun track_overlap_detects_partial_and_touching_placements() {
+        val track = projectWithClip(start = Micros.ofSeconds(2.0))
+            .firstTrack(TrackKind.VIDEO)!!
+        assertTrue(track.overlaps(Micros.ofSeconds(1.0), Micros.ofSeconds(2.0)))
+        assertTrue(track.overlaps(Micros.ofSeconds(5.0), Micros.ofSeconds(2.0)))
+        assertFalse(track.overlaps(Micros.ofSeconds(0.0), Micros.ofSeconds(2.0)))
+        assertFalse(track.overlaps(Micros.ofSeconds(6.0), Micros.ofSeconds(1.0)))
+    }
+
+    @Test
     fun trim_out_maps_timeline_delta_through_speed() {
         val base = projectWithClips(clip("a", 0.0, 5.0, speed = 2.0))
         val trackId = base.firstTrack(TrackKind.VIDEO)!!.id

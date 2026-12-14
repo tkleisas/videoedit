@@ -37,6 +37,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontFamily
@@ -59,6 +61,7 @@ import com.tkleisas.videoedit.media.ExportService
 import com.tkleisas.videoedit.media.MediaRefMapper
 import com.tkleisas.videoedit.media.ProxyCache
 import com.tkleisas.videoedit.media.ProxyGenerator
+import com.tkleisas.videoedit.media.ThumbnailStore
 import com.tkleisas.videoedit.media.persistReadPermission
 import com.tkleisas.videoedit.settings.EditorSettings
 import kotlinx.coroutines.Dispatchers
@@ -78,6 +81,8 @@ fun EditorScreen(
     val context = LocalContext.current
     val audioEngine = remember { PreviewAudioEngine(context) }
     val videoBinder = remember(context) { PreviewVideoBinder(context) }
+    val thumbnailStore = remember(context) { ThumbnailStore(context) }
+    var thumbnails by remember { mutableStateOf<Map<String, ImageBitmap>>(emptyMap()) }
     val view = LocalView.current
     val activity = context as? Activity
     val importer = remember(context) { AndroidMediaImporter(context) }
@@ -130,6 +135,21 @@ fun EditorScreen(
         withContext(Dispatchers.IO) {
             ProxyCache.evict(java.io.File(context.cacheDir, "proxies"))
         }
+    }
+
+    val thumbnailMedia = state.project.tracks
+        .flatMap { it.clips }
+        .map { it.media }
+        .distinctBy { it.uri }
+    LaunchedEffect(thumbnailMedia.map { it.uri }) {
+        val loaded = withContext(Dispatchers.IO) {
+            thumbnailMedia.mapNotNull { media ->
+                val file = thumbnailStore.ensure(media) ?: return@mapNotNull null
+                val bitmap = thumbnailStore.load(file) ?: return@mapNotNull null
+                media.uri to bitmap.asImageBitmap()
+            }.toMap()
+        }
+        thumbnails = loaded
     }
 
     LaunchedEffect(exportState.message) {
@@ -272,10 +292,10 @@ fun EditorScreen(
         activeVideoUri?.startsWith("content://") == true ||
             activeVideoUri?.startsWith("file://") == true
     }
-    val layerKeys = previewLayers.map {
-        it.clipId to (it.media.proxyUri ?: it.media.uri)
-    }
     val transition = renderPlan.activeTransition
+    val layerKeys = previewLayers.map {
+        "${it.clipId}|${it.media.proxyUri ?: it.media.uri}"
+    } + "transition:${transition?.fromClipId}:${transition?.toClipId}"
     val opacities = if (transition != null && previewLayers.size > 1) {
         when (transition.kind) {
             com.tkleisas.videoedit.domain.TransitionKind.DIP_TO_BLACK,
@@ -331,13 +351,11 @@ fun EditorScreen(
         )
     }
     LaunchedEffect(state.playheadUs, state.playing) {
-        if (!state.playing) {
-            audioEngine.sync(
-                layers = renderPlan.audioLayers,
-                playing = false,
-                forceSeek = true,
-            )
-        }
+        audioEngine.sync(
+            layers = renderPlan.audioLayers,
+            playing = state.playing,
+            forceSeek = !state.playing,
+        )
     }
 
     LaunchedEffect(state.playing) {
@@ -398,6 +416,7 @@ fun EditorScreen(
                     onOpenTransition = { transitionDialogOpen = true },
                     haptics = settings.haptics,
                     safeAreaGuides = settings.safeAreaGuides,
+                    thumbnails = thumbnails,
                     modifier = Modifier.weight(1f),
                 )
             } else {
@@ -411,6 +430,7 @@ fun EditorScreen(
                     onOpenTransition = { transitionDialogOpen = true },
                     haptics = settings.haptics,
                     safeAreaGuides = settings.safeAreaGuides,
+                    thumbnails = thumbnails,
                     modifier = Modifier.weight(1f),
                 )
             }
@@ -505,6 +525,7 @@ private fun WideEditor(
     onOpenTransition: () -> Unit,
     haptics: Boolean,
     safeAreaGuides: Boolean,
+    thumbnails: Map<String, ImageBitmap>,
     modifier: Modifier,
 ) {
     Column(modifier.fillMaxWidth()) {
@@ -531,6 +552,7 @@ private fun WideEditor(
             onOpenSubtitles = onOpenSubtitles,
             onOpenTransform = onOpenTransform,
             onOpenTransition = onOpenTransition,
+            thumbnails = thumbnails,
             modifier = Modifier.weight(0.52f).fillMaxWidth(),
         )
     }
@@ -547,6 +569,7 @@ private fun PortraitEditor(
     onOpenTransition: () -> Unit,
     haptics: Boolean,
     safeAreaGuides: Boolean,
+    thumbnails: Map<String, ImageBitmap>,
     modifier: Modifier,
 ) {
     Column(modifier.fillMaxWidth()) {
@@ -573,6 +596,7 @@ private fun PortraitEditor(
             onOpenSubtitles = onOpenSubtitles,
             onOpenTransform = onOpenTransform,
             onOpenTransition = onOpenTransition,
+            thumbnails = thumbnails,
             modifier = Modifier.weight(1f).fillMaxWidth(),
         )
     }

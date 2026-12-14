@@ -179,6 +179,6 @@ Add a **Transform** inspector for the selected clip:
 
 1. Drag reordering and snap-to-cut/playhead.
 2. Subtitle cue list with overlap warnings and SRT export.
-3. Media relink flow and real thumbnail/waveform caches.
+3. Media relink flow and a real waveform cache (video thumbnails are done).
 4. HEVC Main10 HDR10 verification and a wider device matrix.
 5. Play Store listing and a faster-than-real-time export path.

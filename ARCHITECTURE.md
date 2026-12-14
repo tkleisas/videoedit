@@ -1,6 +1,6 @@
 # Architecture
 
-Status: **1.3.1**. The Compose shell, timeline model, jog interaction, native
+Status: **1.4.0**. The Compose shell, timeline model, jog interaction, native
 EGL/GLES preview, persistence, SAF import, trim, render plans, hardware decode,
 audio mixdown, transitions, PiP/overlay, HDR tone mapping and MP4/WebM/GIF
 export are in place and verified on physical phones and tablets. A wider device
@@ -235,10 +235,12 @@ and software LZW. FFmpeg is not linked in this build.
   reattached. Crossfade, dip-to-black/white, wipe-left/right and
   slide-left/right are wired. Dips clear to the requested colour; wipes discard
   on a moving vertical boundary; slides offset the incoming layer's source UVs
-  with a transparent region outside the source. Transition kind and duration
-  are selected in the TR dialog. Outside a transition the same two decoders
-  render V1 + V2 overlay; an active transition temporarily owns both layers, so
-  V2 is hidden for its duration.
+  with a transparent region outside the source. Transition layers consume
+  source handles beyond clip boundaries (clamped to media duration) in preview
+  and export, so the blend does not freeze at the cut. Transition kind and
+  duration are selected in the TR dialog. Outside a transition the same two
+  decoders render V1 + V2 overlay; an active transition temporarily owns both
+  layers, so V2 is hidden for its duration and rebound when the transition ends.
 
 ## Media access and gotchas
 
@@ -264,6 +266,11 @@ and software LZW. FFmpeg is not linked in this build.
   TB361FU (software AV1 decoder). Both devices expose only HEVC Main/MainStill,
   so HEVC Main10 HDR10 remains unverified. A heavier colour-managed tone map
   remains future work.
+- **Thumbnails:** `ThumbnailStore` extracts one representative frame per media
+  URI with `MediaMetadataRetriever`, applies rotation, scales to 256 px wide,
+  caches JPEGs in `cacheDir/thumbnails` with a 64 MB LRU budget, and draws them
+  at the right edge of timeline video clips. Missing/unreadable media falls back
+  to the test pattern without crashing.
 - **Proxies:** Media3 Transformer generates a 720p H.264/AAC proxy after
   importing a source whose long side exceeds 1280 px. The proxy path is stored
   on `MediaRef.proxyUri`; preview prefers it, export always reads the original.
@@ -271,9 +278,9 @@ and software LZW. FFmpeg is not linked in this build.
   `ProxyCache.evictionPlan` is a pure LRU-by-mtime policy (oldest first) and
   `evict` deletes down to a 512 MB budget after generation and on app start.
   Missing proxies fall back to originals; export always reads originals.
-- **Thumbnails/waveforms:** not generated yet. The timeline audio lane draws a
-  schematic waveform and clips show names/durations; real thumbnail and waveform
-  caches are future work and must stay off the UI thread.
+- **Waveforms:** the timeline audio lane still draws a schematic waveform; a
+  decoded real waveform cache is future work. Video thumbnails are implemented
+  above.
 
 ## UI and jog
 
@@ -311,7 +318,7 @@ TDD is mandatory for pure logic and bug fixes. The full policy is in
 - Native: host CTest for `core/`; manual device verification of EGL/MediaCodec;
   `ffprobe` validation of exports. Instrumented JNI and golden-frame tests are
   planned.
-- CI: 163 JVM tests, 7 native host tests, lint, debug build. Release: same gates
+- CI: 173 JVM tests, 7 native host tests, lint, debug build. Release: same gates
   + signed APK/AAB on `v*.*.*` tags.
 
 ## Versioning and release
@@ -320,7 +327,7 @@ TDD is mandatory for pure logic and bug fixes. The full policy is in
 
 - Exact tag `v1.2.3` → version name `1.2.3`, code `10203000` plus commit offset.
 - Commits after a tag → `1.2.3+N.gHASH` build metadata.
-- No git → `VERSION` fallback (`1.3.1`).
+- No git → `VERSION` fallback (`1.4.0`).
 - VersionCode = `major*10,000,000 + minor*100,000 + patch*1,000 + commits`
   (commits capped at 999).
 
@@ -356,7 +363,8 @@ Without the secrets the build falls back to the debug key and prints a warning.
 | 1.2 | WebM/VP8+Opus export, 10-bit AV1 HDR10 verification — done |
 | 1.3 | Bounded encoder backpressure; frame-by-frame export without wall-clock pacing — done |
 | 1.3.1 | Overall drain deadlines, cancellation checks, pure drain-policy tests and post-mux frame/timestamp validation — done |
-| Future | HEVC Main10 HDR10 verification, 60 fps encoder path, relink/thumbnails/real waveforms, device lab, Play listing |
+| 1.4 | Timeline thumbnails; PCM preroll/multichannel fixes; audio encoder cancellation/deadlines; no silent audio fallback; GIF 10 fps timing; V2 overlap guard; WebM audio gating — done |
+| Future | HEVC Main10 HDR10 verification, 60 fps encoder path, real waveform cache, overlay texture lifecycle, device lab, Play listing |
 
 ## Known risks
 

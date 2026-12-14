@@ -24,6 +24,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.tkleisas.videoedit.domain.Fps
 import com.tkleisas.videoedit.domain.Project
+import com.tkleisas.videoedit.domain.hasAudibleAudio
 import com.tkleisas.videoedit.media.ExportAspect
 import com.tkleisas.videoedit.media.ExportCapabilities
 import com.tkleisas.videoedit.media.ExportCodec
@@ -41,7 +42,10 @@ fun ExportDialog(
     var aspect by remember { mutableStateOf(ExportAspect.PROJECT) }
     var format by remember { mutableStateOf(ExportFormat.MP4) }
     var fps by remember { mutableStateOf<Fps?>(null) }
-    val webmSupported = remember { ExportCapabilities.supportsWebm }
+    val needsAudio = remember(project) { project.hasAudibleAudio() }
+    val webmSupported = remember(needsAudio) {
+        ExportCapabilities.supportsWebm(needsAudio)
+    }
     val options = ExportOptions.forProject(project, shortSide, codec, aspect, format, fps)
 
     AlertDialog(
@@ -76,7 +80,11 @@ fun ExportDialog(
                 }
                 if (!webmSupported) {
                     Text(
-                        text = "WebM needs VP8 + Opus encoders; unavailable here",
+                        text = if (needsAudio) {
+                            "WebM needs VP8 + Opus encoders; unavailable here"
+                        } else {
+                            "WebM needs a VP8 encoder; unavailable here"
+                        },
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         fontSize = 8.sp,
                         fontFamily = FontFamily.Monospace,

@@ -12,6 +12,12 @@ fun Project.firstTrack(kind: TrackKind): Track? = tracks.firstOrNull { it.kind =
 fun Project.withTrack(updated: Track): Project =
     copy(tracks = tracks.map { if (it.id == updated.id) updated else it })
 
+/** True when a clip at [start] with [duration] would overlap this track. */
+fun Track.overlaps(start: Micros, duration: Micros): Boolean {
+    val end = start + duration
+    return clips.any { start < it.end && end > it.start }
+}
+
 fun Project.updateClip(trackId: String, clipId: String, transform: (Clip) -> Clip): Project {
     val track = track(trackId) ?: return this
     val existing = track.clips.firstOrNull { it.id == clipId } ?: return this

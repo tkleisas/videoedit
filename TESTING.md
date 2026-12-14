@@ -89,7 +89,12 @@ Rules:
 - `ProxyCacheTest`: LRU plan under/at/over the byte budget, oldest-first order,
   and zero-budget eviction.
 - `EncoderDrainPolicyTest`: nonempty/config/empty output behavior, per-frame
-  and EOS deadlines, one-format-change rule, and explicit stall failures.
+  and EOS deadlines, one-format-change rule, premature EOS, and explicit stall
+  failures.
+- `GifTimingTest`: fixed 10 fps frame count/time mapping independent of the
+  project frame rate.
+- `AudioPlanTest`: audible video/audio tracks, mute/hidden handling.
+- `ThumbnailNamingTest`: deterministic cache keys.
 - `timebase_test`/`seek_policy_test` (C++): host-side rational time math,
   frame round-trip and scrub seek policy.
 - `frame_selection_test`/`source_request_test` (C++): long-GOP preroll,

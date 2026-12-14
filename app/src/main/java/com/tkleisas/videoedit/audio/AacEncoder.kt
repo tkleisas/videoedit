@@ -3,6 +3,8 @@ package com.tkleisas.videoedit.audio
 import android.media.MediaCodec
 import android.media.MediaCodecInfo
 import android.media.MediaFormat
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import java.io.File
 import java.io.FileInputStream
 import java.nio.ByteBuffer
@@ -24,7 +26,7 @@ data class EncodedAudio(
  */
 class AacEncoder {
 
-    fun encode(wavFile: File): EncodedAudio? {
+    suspend fun encode(wavFile: File): EncodedAudio? {
         val codec = MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_AUDIO_AAC)
         try {
             val format = MediaFormat.createAudioFormat(
@@ -57,7 +59,10 @@ class AacEncoder {
                     headerRemaining -= skipped.toInt()
                 }
                 val chunk = ByteArray(16_384)
+                val deadlineNs = System.nanoTime() + ENCODE_TIMEOUT_NS
                 while (!outputEos) {
+                    currentCoroutineContext().ensureActive()
+                    check(System.nanoTime() < deadlineNs) { "AAC encoding timed out" }
                     if (!inputEos) {
                         val inIndex = codec.dequeueInputBuffer(10_000L)
                         if (inIndex >= 0) {
@@ -121,5 +126,9 @@ class AacEncoder {
             runCatching { codec.stop() }
             runCatching { codec.release() }
         }
+    }
+
+    private companion object {
+        const val ENCODE_TIMEOUT_NS = 300_000_000_000L
     }
 }

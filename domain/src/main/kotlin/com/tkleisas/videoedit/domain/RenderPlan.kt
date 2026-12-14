@@ -82,8 +82,20 @@ object RenderPlanBuilder {
                     if (transition != null) {
                         val from = track.clips.first { it.id == transition.fromClipId }
                         val to = track.clips.first { it.id == transition.toClipId }
-                        videoLayers += from.toLayer(track, trackIndex, time, 1f - transition.progress)
-                        videoLayers += to.toLayer(track, trackIndex, time, transition.progress)
+                        videoLayers += from.toLayer(
+                            track,
+                            trackIndex,
+                            time,
+                            1f - transition.progress,
+                            allowHandles = true,
+                        )
+                        videoLayers += to.toLayer(
+                            track,
+                            trackIndex,
+                            time,
+                            transition.progress,
+                            allowHandles = true,
+                        )
                         // Audio follows the clips' real timeline ranges, not the
                         // video handle window: outgoing fades out before the cut,
                         // incoming fades in after it.
@@ -200,12 +212,13 @@ object RenderPlanBuilder {
         trackIndex: Int,
         timeUs: Long,
         opacity: Float,
+        allowHandles: Boolean = false,
     ): RenderLayer = RenderLayer(
         clipId = id,
         trackId = track.id,
         trackIndex = trackIndex,
         media = media,
-        sourceUs = clampedSourceUs(this, timeUs),
+        sourceUs = clampedSourceUs(this, timeUs, allowHandles),
         opacity = opacity.coerceIn(0f, 1f),
         transform = transform,
     )
@@ -214,9 +227,14 @@ object RenderPlanBuilder {
         clip.sourceIn.value +
             ((timeUs - clip.start.value).toDouble() * clip.speed).toLong()
 
-    private fun clampedSourceUs(clip: Clip, timeUs: Long): Long {
+    private fun clampedSourceUs(clip: Clip, timeUs: Long, allowHandles: Boolean): Long {
+        val source = sourceUs(clip, timeUs)
+        if (allowHandles) {
+            val mediaEnd = (clip.media.duration.value - 1).coerceAtLeast(0L)
+            return source.coerceIn(0L, mediaEnd)
+        }
         val lastFrameUs = (clip.sourceOut.value - 1).coerceAtLeast(clip.sourceIn.value)
-        return sourceUs(clip, timeUs).coerceIn(clip.sourceIn.value, lastFrameUs)
+        return source.coerceIn(clip.sourceIn.value, lastFrameUs)
     }
 
     private fun fadeGain(clip: Clip, timeUs: Long): Float {

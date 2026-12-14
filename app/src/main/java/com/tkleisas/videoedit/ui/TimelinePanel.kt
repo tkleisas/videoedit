@@ -31,6 +31,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
@@ -61,6 +62,7 @@ fun TimelinePanel(
     onOpenSubtitles: () -> Unit,
     onOpenTransform: () -> Unit,
     onOpenTransition: () -> Unit,
+    thumbnails: Map<String, ImageBitmap> = emptyMap(),
     modifier: Modifier = Modifier,
 ) {
     val colors = MaterialTheme.colorScheme
@@ -283,6 +285,7 @@ fun TimelinePanel(
                         contentWidth = contentWidth,
                         colors = colors,
                         drawText = ::drawText,
+                        thumbnail = thumbnails[clip.media.uri],
                     )
                 }
             }

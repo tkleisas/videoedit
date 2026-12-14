@@ -26,6 +26,7 @@ import com.tkleisas.videoedit.domain.appendClip
 import com.tkleisas.videoedit.domain.duration
 import com.tkleisas.videoedit.domain.firstTrack
 import com.tkleisas.videoedit.domain.moveClipTo
+import com.tkleisas.videoedit.domain.overlaps
 import com.tkleisas.videoedit.domain.removeClip
 import com.tkleisas.videoedit.domain.removeSubtitleCue
 import com.tkleisas.videoedit.domain.reorderClipBy
@@ -492,6 +493,10 @@ class EditorState(
         val clipId = UUID.randomUUID().toString()
         val newTrackId = UUID.randomUUID().toString()
         val start = Micros(playheadUs.coerceIn(0L, durationUs))
+        if (overlayTrack?.overlaps(start, media.duration) == true) {
+            status = "Overlay would overlap an existing V2 clip"
+            return
+        }
         val clip = Clip(
             id = clipId,
             media = media,

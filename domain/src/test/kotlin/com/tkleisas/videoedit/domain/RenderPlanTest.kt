@@ -117,12 +117,14 @@ class RenderPlanTest {
         assertEquals(0.5f, middle.activeTransition!!.progress, 0.0001f)
         assertEquals(0.5f, middle.videoLayers[0].opacity, 0.0001f)
         assertEquals(0.5f, middle.videoLayers[1].opacity, 0.0001f)
-        // Outgoing tail clamps to the last available source microsecond.
-        assertEquals(Micros.ofSeconds(4.0).value - 1, middle.videoLayers[0].sourceUs)
+        // Transition layers consume available media handles around the cut.
+        assertEquals(Micros.ofSeconds(4.0).value, middle.videoLayers[0].sourceUs)
+        assertEquals(0L, middle.videoLayers[1].sourceUs)
 
         val beforeCut = RenderPlanBuilder.at(project(), Micros.ofSeconds(4.4).value)
         assertEquals(0.9f, beforeCut.activeTransition!!.progress, 0.1f)
         assertEquals(Micros.ofSeconds(0.4).value, beforeCut.videoLayers[1].sourceUs)
+        assertEquals(Micros.ofSeconds(4.4).value, beforeCut.videoLayers[0].sourceUs)
     }
 
     @Test
@@ -139,6 +141,34 @@ class RenderPlanTest {
         val after = RenderPlanBuilder.at(project(), Micros.ofSeconds(4.2).value)
         assertTrue(after.audioLayers.none { it.clipId == "opening" })
         assertEquals(0.7f, after.audioLayers.first { it.clipId == "market" }.gain, 0.001f)
+    }
+
+    @Test
+    fun overlay_reappears_after_the_main_transition() {
+        val base = project()
+        val video = base.firstTrack(TrackKind.VIDEO)!!
+        val overlay = Track(
+            id = "v2",
+            kind = TrackKind.VIDEO,
+            name = "V2",
+            clips = listOf(clip("pip", 3.5, 0.0, 4.0)),
+        )
+        val project = base.copy(
+            tracks = base.tracks.toMutableList().apply {
+                add(indexOf(video) + 1, overlay)
+            },
+        )
+
+        val during = RenderPlanBuilder.at(project, Micros.ofSeconds(4.0).value)
+        assertEquals(
+            listOf("opening", "market"),
+            during.videoLayers.take(2).map { it.clipId },
+        )
+        assertNotNull(during.activeTransition)
+
+        val after = RenderPlanBuilder.at(project, Micros.ofSeconds(4.5).value)
+        assertEquals(listOf("market", "pip"), after.videoLayers.map { it.clipId })
+        assertNull(after.activeTransition)
     }
 
     @Test

@@ -78,7 +78,7 @@ class PreviewVideoBinder(private val context: Context) {
         if (key == currentKey) return
 
         val opened = withContext(Dispatchers.IO + NonCancellable) {
-            opener.open(Uri.parse(sourceUri))
+            runCatching { opener.open(Uri.parse(sourceUri)) }.getOrNull()
         } ?: run {
             if (index == 0) {
                 engine.clearVideoSource()

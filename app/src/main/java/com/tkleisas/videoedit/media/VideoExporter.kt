@@ -84,8 +84,8 @@ class VideoExporter(private val context: Context) {
         val overlayTrack = videoTracks.getOrNull(1)
 
         val exportFormat = options?.format ?: ExportFormat.MP4
-        if (exportFormat == ExportFormat.WEBM && !ExportCapabilities.supportsWebm) {
-            error("WebM needs VP8 and Opus encoders, which this device does not expose")
+        if (exportFormat == ExportFormat.WEBM && !ExportCapabilities.supportsVp8) {
+            error("WebM needs a VP8 encoder, which this device does not expose")
         }
         val width = (options?.width ?: project.canvas.width) and 1.inv()
         val height = (options?.height ?: project.canvas.height) and 1.inv()
@@ -129,7 +129,7 @@ class VideoExporter(private val context: Context) {
                         it.media.uri.startsWith("content://") || it.media.uri.startsWith("file://")
                     }
 
-                    TrackKind.VIDEO -> !track.hidden && track.clips.any {
+                    TrackKind.VIDEO -> !track.hidden && !track.muted && track.clips.any {
                         it.media.hasAudio &&
                             (it.media.uri.startsWith("content://") ||
                                 it.media.uri.startsWith("file://"))
@@ -139,16 +139,16 @@ class VideoExporter(private val context: Context) {
                 }
             }
             if (audioSources && exportFormat.hasAudio) {
-                encodedAudio = runCatching {
-                    AudioMixdown(context).render(project, audioWav).getOrThrow()
-                    if (exportFormat == ExportFormat.WEBM) {
-                        OpusEncoder().encode(audioWav)
-                    } else {
-                        AacEncoder().encode(audioWav)
-                    }
-                }.onFailure { error ->
-                    Log.w(TAG, "audio mixdown failed: ${error.message}")
-                }.getOrNull()
+                if (exportFormat == ExportFormat.WEBM && !ExportCapabilities.supportsOpus) {
+                    error("This project has audio; WebM needs an Opus encoder")
+                }
+                AudioMixdown(context).render(project, audioWav).getOrThrow()
+                encodedAudio = if (exportFormat == ExportFormat.WEBM) {
+                    OpusEncoder().encode(audioWav)
+                } else {
+                    AacEncoder().encode(audioWav)
+                }
+                checkNotNull(encodedAudio) { "Audio encoding produced no samples" }
             }
 
             val opener = MediaFdOpener(context)
@@ -218,6 +218,7 @@ class VideoExporter(private val context: Context) {
                     timelineStartUs = preparedClip.clip.start.value,
                     sourceInUs = preparedClip.clip.sourceIn.value,
                     sourceOutUs = preparedClip.clip.sourceOut.value,
+                    sourceDurationUs = preparedClip.clip.media.duration.value,
                     speed = preparedClip.clip.speed,
                     surfaceTexture = preparedClip.surfaceTexture,
                     aspect = preparedClip.clip.media.displayAspectRatio,

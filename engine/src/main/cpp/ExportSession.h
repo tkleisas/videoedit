@@ -43,6 +43,7 @@ public:
         int64_t timelineStartUs,
         int64_t sourceInUs,
         int64_t sourceOutUs,
+        int64_t sourceDurationUs,
         double speed,
         ASurfaceTexture* surfaceTexture,
         float aspect,
@@ -75,6 +76,7 @@ private:
         LayerTransform transform;
         bool overlay = false;
         int hdrKind = 0;
+        int64_t sourceDurationUs = 0;
     };
 
     struct ExportTransition {
@@ -87,7 +89,12 @@ private:
 
     bool activateClip(int index, bool secondLayer);
     void promoteSecondLayer();
-    bool renderSource(int index, int64_t timeUs, float opacity, CompositeLayer* out);
+    bool renderSource(
+        int index,
+        int64_t timeUs,
+        float opacity,
+        CompositeLayer* out,
+        bool allowHandles = false);
     void drawBlack();
     void releaseClips();
 

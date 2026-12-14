@@ -5,9 +5,12 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.tkleisas.videoedit.domain.Clip
@@ -35,6 +38,7 @@ internal fun DrawScope.drawVideoClip(
     contentWidth: Float,
     colors: ColorScheme,
     drawText: TimelineText,
+    thumbnail: ImageBitmap? = null,
 ) {
     if (clip.end.value <= window.startUs || clip.start.value >= window.endUs) return
 
@@ -75,8 +79,39 @@ internal fun DrawScope.drawVideoClip(
         )
     }
 
+    var textRight = x2 - 3.dp.toPx()
+    if (thumbnail != null && thumbnail.height > 0 && width > 48.dp.toPx()) {
+        val thumbHeight = (height - 6.dp.toPx()).coerceAtLeast(1f)
+        val thumbWidth = minOf(
+            thumbHeight * thumbnail.width / thumbnail.height,
+            width * 0.35f,
+        )
+        if (thumbWidth >= 28.dp.toPx()) {
+            val thumbX = x2 - thumbWidth - 3.dp.toPx()
+            textRight = minOf(textRight, thumbX - 4.dp.toPx())
+            clipRect(
+                left = x1 + 2.dp.toPx(),
+                top = top + 3.dp.toPx(),
+                right = x2 - 2.dp.toPx(),
+                bottom = top + height - 3.dp.toPx(),
+            ) {
+                drawImage(
+                    image = thumbnail,
+                    dstOffset = IntOffset(
+                        thumbX.toInt(),
+                        (top + 3.dp.toPx()).toInt(),
+                    ),
+                    dstSize = IntSize(
+                        thumbWidth.toInt().coerceAtLeast(1),
+                        thumbHeight.toInt().coerceAtLeast(1),
+                    ),
+                )
+            }
+        }
+    }
+
     if (width > 30.dp.toPx()) {
-        clipRect(x1 + 5.dp.toPx(), top, x2 - 3.dp.toPx(), top + height) {
+        clipRect(x1 + 5.dp.toPx(), top, textRight, top + height) {
             drawText(
                 clip.media.displayName,
                 x1 + 7.dp.toPx(),
