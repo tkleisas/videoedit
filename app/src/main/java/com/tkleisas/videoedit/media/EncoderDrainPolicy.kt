@@ -28,33 +28,36 @@ class EncoderDrainPolicy(
 ) {
     private var formatChanges = 0
 
-    fun onEvent(event: DrainEvent, nowUs: Long): DrainAction = when (event) {
-        DrainEvent.TryAgain -> {
-            if (nowUs >= deadlineUs) {
-                DrainAction.Fail(
-                    if (endOfStream) "Encoder stalled before EOS" else "Encoder stalled",
-                )
+    fun onEvent(event: DrainEvent, nowUs: Long): DrainAction {
+        if (event is DrainEvent.Output && event.isEndOfStream) {
+            return if (endOfStream) {
+                DrainAction.Finished
             } else {
-                DrainAction.Continue
-            }
-        }
-
-        DrainEvent.FormatChanged -> {
-            formatChanges++
-            if (formatChanges > 1) {
-                DrainAction.Fail("Encoder format changed twice")
-            } else {
-                DrainAction.Continue
-            }
-        }
-
-        is DrainEvent.Output -> when {
-            event.isEndOfStream && !endOfStream ->
                 DrainAction.Fail("Encoder signalled EOS before all frames were submitted")
-            event.isEndOfStream -> DrainAction.Finished
-            endOfStream -> DrainAction.Continue
-            event.isCodecConfig || event.size <= 0 -> DrainAction.Continue
-            else -> DrainAction.ReturnToFrameLoop
+            }
+        }
+        if (nowUs >= deadlineUs) {
+            return DrainAction.Fail(
+                if (endOfStream) "Encoder stalled before EOS" else "Encoder stalled",
+            )
+        }
+
+        return when (event) {
+            DrainEvent.TryAgain -> DrainAction.Continue
+
+            DrainEvent.FormatChanged -> {
+                formatChanges++
+                if (formatChanges > 1) {
+                    DrainAction.Fail("Encoder format changed twice")
+                } else {
+                    DrainAction.Continue
+                }
+            }
+
+            is DrainEvent.Output -> when {
+                endOfStream || event.isCodecConfig || event.size <= 0 -> DrainAction.Continue
+                else -> DrainAction.ReturnToFrameLoop
+            }
         }
     }
 }

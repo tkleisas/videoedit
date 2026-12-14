@@ -17,7 +17,8 @@ namespace ve {
  * decode forward, and render the first frame at or after the requested time.
  *
  * Owned and used only by the engine render thread while its EGL context is
- * current. Takes ownership of the fd and ASurfaceTexture reference.
+ * current. Takes ownership of the fd. SurfaceTexture ownership is explicit so
+ * export clips can retain and reuse their texture across decoder activations.
  */
 class VideoSource {
 public:
@@ -32,7 +33,8 @@ public:
         int64_t offset,
         int64_t length,
         ASurfaceTexture* surfaceTexture,
-        float requestedAspect);
+        float requestedAspect,
+        bool takeSurfaceTextureOwnership = true);
 
     /** Decode and present the frame covering (or following) targetUs. */
     bool renderFrameAt(int64_t targetUs);
@@ -57,6 +59,7 @@ private:
     AMediaCodec* codec_ = nullptr;
     ANativeWindow* outputWindow_ = nullptr;
     ASurfaceTexture* surfaceTexture_ = nullptr;
+    bool ownsSurfaceTexture_ = true;
     bool attached_ = false;
     GLuint texture_ = 0;
     bool hasFrame_ = false;

@@ -46,6 +46,7 @@ fun EditorHeader(
     onImportAudio: () -> Unit,
     onImportSubtitles: () -> Unit,
     onExport: () -> Unit,
+    onOpenProjects: () -> Unit,
     onOpenSettings: () -> Unit,
     enabled: Boolean = true,
 ) {
@@ -74,6 +75,14 @@ fun EditorHeader(
             fontFamily = FontFamily.Monospace,
         )
         Spacer(Modifier.weight(1f))
+        TextButton(
+            onClick = onOpenProjects,
+            enabled = enabled,
+            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
+            modifier = Modifier.height(32.dp),
+        ) {
+            Text("PROJECTS", fontSize = 9.sp, fontFamily = FontFamily.Monospace)
+        }
         Box {
             TextButton(
                 onClick = { importMenuOpen = true },

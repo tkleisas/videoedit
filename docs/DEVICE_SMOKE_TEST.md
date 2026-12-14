@@ -3,7 +3,21 @@
 Run this on a physical device after renderer or media changes. Record the
 device, OS, clip and observed result in the PR.
 
-## Latest release verification (v1.4.1, TB361FU + RMX3760)
+## Current development verification (v1.5.0, TB361FU)
+
+| Field | Value |
+|---|---|
+| Device | TB361FU tablet, Android 16, 2560×1600 |
+| Build | debug arm64-v8a, version 1.5.0 |
+| Project creation | **Projects → New Project** created an empty 9:16, 24 fps project without overwriting the demo |
+| Project revisit | opened the demo and returned to the test project through **Projects → Open**; restart restored the remaining active project |
+| Rename/duplicate | active project renamed successfully; duplicate received an independent UUID and appeared newest-first |
+| Delete/fallback | deleted both generated test projects with confirmation; deleting the active project opened the next remaining project; demo restored |
+| Native overlay lifecycle | `ExportOverlayTest`: MP4 and WebM passed; V2 spans the V1 transition and decoded blue overlay pixels are asserted before and after it |
+| Export hardening | all drain events enforce deadlines; audio cancellation propagates; thumbnail temp files are unique and excluded from eviction; GIF validates encoded frame count |
+| Automated checks | 188 JVM tests, 7 native host tests, Android lint and debug APK build pass |
+
+## Latest signed release verification (v1.4.1, TB361FU + RMX3760)
 
 | Field | Value |
 |---|---|
@@ -142,6 +156,11 @@ release.
    explains the limitation and MP4 still works.
 6. **FPS/canvas:** export 24 fps and a 9:16 canvas; `ffprobe` must report
    `avg_frame_rate=24/1` and the selected portrait dimensions.
+7. **V2 export lifecycle:** run `./gradlew :app:connectedDebugAndroidTest`.
+   `ExportOverlayTest` exports MP4 and WebM projects whose V2 clip spans the
+   entire V1 transition, then decodes frames on both sides and asserts the
+   overlay's blue pixels. Small source assets can be regenerated with
+   `scripts/generate-export-test-assets.sh`.
 
 ## Known gaps
 
@@ -150,11 +169,10 @@ release.
   encoder path drops frames.
 - HDR is tone-mapped to SDR. 10-bit AV1 HDR10 is verified; HEVC Main10 is absent
   on both current devices. VFR is sampled by project time, not normalized.
-- V2 overlay is hidden while a V1 transition owns both decoders.
 - WebM requires VP8 + Opus encoders; it is verified on TB361FU but the option is
   hidden where either encoder is missing.
 - Audio mixdown is capped at 10 minutes; clip speed != 1 is not time-stretched.
-- Missing media falls back to the test pattern; an explicit relink flow and
-  real thumbnails/waveforms are not implemented.
+- Missing media falls back to the test pattern; an explicit relink flow is not
+  implemented.
 - Magnetic reorder drops transitions whose clips stop touching; this is
   intentional, not silent corruption.

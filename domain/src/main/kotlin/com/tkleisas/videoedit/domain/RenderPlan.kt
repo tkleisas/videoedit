@@ -64,8 +64,8 @@ object RenderPlanBuilder {
     /**
      * Transitions are centred on the cut: the outgoing clip's tail blends
      * into the incoming clip's head over [duration]. Source times outside a
-     * clip's range are clamped to its available handles for now; the decoder
-     * will request real preroll/extension once proxies land.
+     * clip's range are clamped to its available media handles, providing real
+     * preroll/extension without changing the clip's edit range.
      */
     fun at(project: Project, timeUs: Long): RenderPlan {
         val time = timeUs.coerceIn(0L, project.duration().value)

@@ -59,6 +59,34 @@ class ProjectStore(private val directory: File) {
 
     fun loadOrNull(id: String): Project? = runCatching { load(id) }.getOrNull()
 
+    fun rename(id: String, name: String, modifiedAtEpochMs: Long): Project? {
+        require(name.isNotBlank()) { "Project name must not be blank" }
+        val renamed = load(id)?.copy(
+            name = name.trim(),
+            modifiedAtEpochMs = modifiedAtEpochMs,
+        ) ?: return null
+        save(renamed)
+        return renamed
+    }
+
+    fun duplicate(
+        id: String,
+        name: String,
+        newId: String,
+        modifiedAtEpochMs: Long,
+    ): Project? {
+        require(name.isNotBlank()) { "Project name must not be blank" }
+        requireValidId(newId)
+        require(!fileFor(newId).exists()) { "Project already exists: $newId" }
+        val duplicated = load(id)?.copy(
+            id = newId,
+            name = name.trim(),
+            modifiedAtEpochMs = modifiedAtEpochMs,
+        ) ?: return null
+        save(duplicated)
+        return duplicated
+    }
+
     fun loadMostRecent(): Project? =
         list().firstOrNull()?.let { summary -> loadOrNull(summary.id) }
 

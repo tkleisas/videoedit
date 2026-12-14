@@ -52,8 +52,11 @@ void VideoSource::release() {
             ASurfaceTexture_detachFromGLContext(surfaceTexture_);
             attached_ = false;
         }
-        ASurfaceTexture_release(surfaceTexture_);
+        if (ownsSurfaceTexture_) {
+            ASurfaceTexture_release(surfaceTexture_);
+        }
         surfaceTexture_ = nullptr;
+        ownsSurfaceTexture_ = true;
     }
     if (texture_ != 0) {
         glDeleteTextures(1, &texture_);
@@ -79,12 +82,16 @@ bool VideoSource::open(
     int64_t offset,
     int64_t length,
     ASurfaceTexture* surfaceTexture,
-    float requestedAspect
+    float requestedAspect,
+    bool takeSurfaceTextureOwnership
 ) {
     release();
+    ownsSurfaceTexture_ = takeSurfaceTextureOwnership;
     if (fd < 0 || surfaceTexture == nullptr) {
         if (fd >= 0) close(fd);
-        if (surfaceTexture != nullptr) ASurfaceTexture_release(surfaceTexture);
+        if (surfaceTexture != nullptr && ownsSurfaceTexture_) {
+            ASurfaceTexture_release(surfaceTexture);
+        }
         return false;
     }
 

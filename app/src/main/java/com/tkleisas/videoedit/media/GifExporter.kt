@@ -187,16 +187,19 @@ class GifExporter(private val context: Context) {
                 } else {
                     try {
                         encoder.addFrame(readArgb(image, width, height), delayCs)
+                        written++
                     } finally {
                         image.close()
                     }
                 }
-                written++
                 if (index == 0L || written % 5L == 0L || index == gifFrames - 1L) {
                     onProgress((written * 100 / gifFrames).toInt().coerceIn(0, 100))
                 }
             }
 
+            check(written == gifFrames && encoder.frameCount.toLong() == gifFrames) {
+                "GIF frame capture incomplete: $written/$gifFrames"
+            }
             temp.writeBytes(encoder.finish())
             context.contentResolver.openOutputStream(destination)?.use { output ->
                 temp.inputStream().use { input -> input.copyTo(output) }

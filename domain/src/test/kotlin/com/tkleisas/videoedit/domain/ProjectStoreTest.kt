@@ -86,6 +86,46 @@ class ProjectStoreTest {
     }
 
     @Test
+    fun rename_updates_only_the_selected_project() {
+        val store = ProjectStore(temporaryFolder.newFolder("projects"))
+        store.save(project("alpha", "Alpha", 100))
+        store.save(project("beta", "Beta", 200))
+
+        val renamed = store.rename("alpha", "Alpha renamed", 300)
+
+        assertEquals("Alpha renamed", renamed?.name)
+        assertEquals("Alpha renamed", store.load("alpha")?.name)
+        assertEquals("Beta", store.load("beta")?.name)
+        assertEquals(300L, store.load("alpha")?.modifiedAtEpochMs)
+    }
+
+    @Test
+    fun duplicate_creates_a_new_project_without_changing_the_original() {
+        val store = ProjectStore(temporaryFolder.newFolder("projects"))
+        val original = project("alpha", "Alpha", 100)
+        store.save(original)
+
+        val duplicated = store.duplicate("alpha", "Alpha copy", "copy", 400)
+
+        assertEquals("copy", duplicated?.id)
+        assertEquals(original, store.load("alpha"))
+        assertEquals("Alpha copy", store.load("copy")?.name)
+        assertEquals(original.tracks, store.load("copy")?.tracks)
+    }
+
+    @Test
+    fun duplicate_does_not_overwrite_an_existing_project() {
+        val store = ProjectStore(temporaryFolder.newFolder("projects"))
+        store.save(project("alpha", "Alpha", 100))
+        store.save(project("beta", "Beta", 200))
+
+        assertThrows(IllegalArgumentException::class.java) {
+            store.duplicate("alpha", "Replacement", "beta", 300)
+        }
+        assertEquals("Beta", store.load("beta")?.name)
+    }
+
+    @Test
     fun invalid_project_is_not_written() {
         val store = ProjectStore(temporaryFolder.newFolder("projects"))
         val base = project("alpha", "Alpha", 100)

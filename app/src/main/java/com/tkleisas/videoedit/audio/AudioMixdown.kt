@@ -12,6 +12,7 @@ import com.tkleisas.videoedit.domain.TrackKind
 import com.tkleisas.videoedit.domain.Transition
 import com.tkleisas.videoedit.domain.TransitionAudio
 import com.tkleisas.videoedit.domain.duration
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -29,6 +30,7 @@ private const val SAMPLE_RATE = 48_000
 private const val CHANNELS = 2
 private const val BYTES_PER_SAMPLE = 2
 private const val TAG = "VideoEditMixdown"
+private const val CANCELLATION_CHECK_INTERVAL = 4_096
 
 /**
  * Renders the audible timeline to a 48 kHz stereo 16-bit WAV:
@@ -239,6 +241,9 @@ class AudioMixdown(private val context: Context) {
                             val bytesPerFrame = bytesPerSample * channels
                             val frames = info.size / bytesPerFrame
                             for (frame in 0 until frames) {
+                                if (frame % CANCELLATION_CHECK_INTERVAL == 0) {
+                                    currentCoroutineContext().ensureActive()
+                                }
                                 val sourceUs = info.presentationTimeUs +
                                     (frame.toDouble() / rate * 1_000_000.0).toLong()
                                 // Consume the whole frame before the preroll
@@ -276,6 +281,9 @@ class AudioMixdown(private val context: Context) {
             val targetFrames = (decodedFrames.toDouble() * SAMPLE_RATE / rate).roundToInt()
             val output = ShortArray(targetFrames * CHANNELS)
             for (i in 0 until targetFrames) {
+                if (i % CANCELLATION_CHECK_INTERVAL == 0) {
+                    currentCoroutineContext().ensureActive()
+                }
                 val sourcePos = i.toDouble() * rate / SAMPLE_RATE
                 val lo = sourcePos.toInt().coerceIn(0, decodedFrames - 1)
                 val hi = (lo + 1).coerceAtMost(decodedFrames - 1)
@@ -287,6 +295,8 @@ class AudioMixdown(private val context: Context) {
                 output[index + 1] = (r.coerceIn(-1f, 1f) * 32767f).roundToInt().toShort()
             }
             return output
+        } catch (cancelled: CancellationException) {
+            throw cancelled
         } catch (error: Exception) {
             Log.w(TAG, "decode failed ${spec.uri}: ${error.message}")
             return null
@@ -297,10 +307,13 @@ class AudioMixdown(private val context: Context) {
         }
     }
 
-    private fun mixIntoMaster(master: ShortArray, spec: Spec, pcm: ShortArray) {
+    private suspend fun mixIntoMaster(master: ShortArray, spec: Spec, pcm: ShortArray) {
         val startFrame = (spec.timelineStartUs / 1_000_000.0 * SAMPLE_RATE).roundToInt()
         val frames = pcm.size / CHANNELS
         for (frame in 0 until frames) {
+            if (frame % CANCELLATION_CHECK_INTERVAL == 0) {
+                currentCoroutineContext().ensureActive()
+            }
             val masterFrame = startFrame + frame
             val base = masterFrame * CHANNELS
             if (base < 0 || base + 1 >= master.size) continue
@@ -334,7 +347,7 @@ class AudioMixdown(private val context: Context) {
         master[index] = max(Short.MIN_VALUE.toInt(), minOf(Short.MAX_VALUE.toInt(), mixed)).toShort()
     }
 
-    private fun writeWav(file: File, samples: ShortArray) {
+    private suspend fun writeWav(file: File, samples: ShortArray) {
         BufferedOutputStream(FileOutputStream(file)).use { output ->
             val dataBytes = samples.size * BYTES_PER_SAMPLE
             output.write("RIFF".toByteArray())
@@ -350,7 +363,11 @@ class AudioMixdown(private val context: Context) {
             writeShortLe(output, 16)
             output.write("data".toByteArray())
             writeIntLe(output, dataBytes)
-            for (sample in samples) {
+            for (index in samples.indices) {
+                if (index % CANCELLATION_CHECK_INTERVAL == 0) {
+                    currentCoroutineContext().ensureActive()
+                }
+                val sample = samples[index]
                 output.write(sample.toInt() and 0xFF)
                 output.write((sample.toInt() shr 8) and 0xFF)
             }

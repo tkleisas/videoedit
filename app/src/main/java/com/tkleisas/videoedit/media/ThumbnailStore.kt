@@ -19,6 +19,11 @@ internal object ThumbnailNaming {
         val bytes = MessageDigest.getInstance("SHA-256").digest(uri.toByteArray())
         return bytes.joinToString("") { "%02x".format(it) }.take(32) + ".jpg"
     }
+
+    fun temporaryFile(directory: File, output: File): File =
+        File.createTempFile("${output.name}.", ".tmp", directory)
+
+    fun isCacheFile(file: File): Boolean = file.extension == "jpg"
 }
 
 /**
@@ -39,6 +44,7 @@ class ThumbnailStore(private val context: Context) {
         if (output.isFile && output.length() > 0L) return@withContext output
 
         val retriever = MediaMetadataRetriever()
+        var temp: File? = null
         try {
             retriever.setDataSource(context, Uri.parse(media.uri))
             val sampleUs = minOf(
@@ -59,15 +65,15 @@ class ThumbnailStore(private val context: Context) {
             val height = (width / aspect).roundToInt().coerceIn(48, 512)
             val scaled = Bitmap.createScaledBitmap(rotated, width, height, true)
             directory.mkdirs()
-            val temp = File(directory, "${output.name}.tmp")
-            FileOutputStream(temp).use { stream ->
+            val pending = ThumbnailNaming.temporaryFile(directory, output)
+            temp = pending
+            FileOutputStream(pending).use { stream ->
                 scaled.compress(Bitmap.CompressFormat.JPEG, 82, stream)
             }
             if (rotated !== frame) rotated.recycle()
             if (scaled !== rotated) scaled.recycle()
             frame.recycle()
-            if (!temp.renameTo(output)) {
-                temp.delete()
+            if (!pending.renameTo(output)) {
                 return@withContext null
             }
             evictIfNeeded()
@@ -75,6 +81,7 @@ class ThumbnailStore(private val context: Context) {
         } catch (_: Exception) {
             null
         } finally {
+            temp?.delete()
             retriever.release()
         }
     }
@@ -84,7 +91,9 @@ class ThumbnailStore(private val context: Context) {
     }.getOrNull()
 
     private fun evictIfNeeded() {
-        val files = directory.listFiles()?.filter { it.isFile } ?: return
+        val files = directory.listFiles()?.filter {
+            it.isFile && ThumbnailNaming.isCacheFile(it)
+        } ?: return
         val entries = files.map {
             ProxyCacheEntry(it.absolutePath, it.length(), it.lastModified())
         }

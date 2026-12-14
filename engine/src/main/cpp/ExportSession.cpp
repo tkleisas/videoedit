@@ -128,16 +128,14 @@ bool ExportSession::activateClip(int index, bool secondLayer) {
         active = -1;
         return false;
     }
-    ASurfaceTexture* surfaceTexture = clip.surfaceTexture;
-    clip.surfaceTexture = nullptr;
-
     auto next = std::make_unique<VideoSource>();
     if (!next->open(
             dupFd,
             clip.fdOffset,
             clip.fdLength,
-            surfaceTexture,
-            clip.aspect)) {
+            clip.surfaceTexture,
+            clip.aspect,
+            false)) {
         source.reset();
         active = -1;
         return false;

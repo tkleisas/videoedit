@@ -91,6 +91,31 @@ class EditorState(
     var status by mutableStateOf<String?>(null)
         private set
 
+    fun openProject(opened: Project) {
+        project = opened
+        playheadUs = 0L
+        playing = false
+        selectedTrackId = null
+        selectedClipId = null
+        jogMode = JogMode.SCRUB
+        fine = false
+        jogMultiplier = 1
+        zoom = 1f
+        gestureBaseline = null
+        undoStack.clear()
+        canUndo = false
+        canRedo = false
+        status = null
+    }
+
+    fun renameProject(name: String, modifiedAtEpochMs: Long) {
+        project = project.copy(name = name, modifiedAtEpochMs = modifiedAtEpochMs)
+        gestureBaseline = null
+        undoStack.clear()
+        canUndo = false
+        canRedo = false
+    }
+
     private val undoStack = UndoStack<Project>()
     private var gestureBaseline: Project? = null
 

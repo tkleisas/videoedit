@@ -50,11 +50,14 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import com.tkleisas.videoedit.audio.PreviewAudioEngine
 import com.tkleisas.videoedit.audio.PreviewVideoBinder
+import com.tkleisas.videoedit.domain.Project
 import com.tkleisas.videoedit.domain.ProjectStore
+import com.tkleisas.videoedit.domain.ProjectSummary
 import com.tkleisas.videoedit.domain.RenderPlanBuilder
 import com.tkleisas.videoedit.domain.SrtParser
 import com.tkleisas.videoedit.engine.PreviewEngine
 import com.tkleisas.videoedit.media.AndroidMediaImporter
+import com.tkleisas.videoedit.media.MediaAvailability
 import com.tkleisas.videoedit.media.ExportController
 import com.tkleisas.videoedit.media.ExportOptions
 import com.tkleisas.videoedit.media.ExportService
@@ -69,6 +72,7 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.util.UUID
 
 @Composable
 fun EditorScreen(
@@ -93,6 +97,9 @@ fun EditorScreen(
     var transformDialogOpen by remember { mutableStateOf(false) }
     var transitionDialogOpen by remember { mutableStateOf(false) }
     var settingsOpen by remember { mutableStateOf(false) }
+    var projectsOpen by remember { mutableStateOf(false) }
+    var projectSummaries by remember { mutableStateOf<List<ProjectSummary>>(emptyList()) }
+    var projectsBusy by remember { mutableStateOf(false) }
     var exportDialogOpen by remember { mutableStateOf(false) }
     var pendingExportOptions by remember { mutableStateOf<ExportOptions?>(null) }
 
@@ -121,14 +128,48 @@ fun EditorScreen(
         }
     }
 
-    LaunchedEffect(state.project) {
-        delay(700)
+    suspend fun saveCurrentProject(): Boolean {
         val result = withContext(Dispatchers.IO) {
             runCatching { projectStore.save(state.project) }
         }
         result.exceptionOrNull()?.let { error ->
             state.report("Save failed: ${error.message}")
         }
+        return result.isSuccess
+    }
+
+    suspend fun refreshProjects() {
+        val result = withContext(Dispatchers.IO) {
+            runCatching { projectStore.list() }
+        }
+        result.onSuccess { projectSummaries = it }
+            .onFailure { state.report("Could not list projects: ${it.message}") }
+    }
+
+    fun runProjectAction(action: suspend () -> Unit) {
+        if (projectsBusy) return
+        scope.launch {
+            projectsBusy = true
+            try {
+                action()
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                state.report("Project operation failed: ${error.message}")
+            } finally {
+                refreshProjects()
+                projectsBusy = false
+            }
+        }
+    }
+
+    LaunchedEffect(projectsOpen) {
+        if (projectsOpen) refreshProjects()
+    }
+
+    LaunchedEffect(state.project) {
+        delay(700)
+        saveCurrentProject()
     }
 
     LaunchedEffect(Unit) {
@@ -401,6 +442,7 @@ fun EditorScreen(
                     exportDialogOpen = true
                 },
                 onOpenSettings = { settingsOpen = true },
+                onOpenProjects = { projectsOpen = true },
                 enabled = !exporting,
             )
 
@@ -467,6 +509,120 @@ fun EditorScreen(
                     exportPicker.launch(
                         "videoedit-${System.currentTimeMillis()}.${options.format.extension}",
                     )
+                },
+            )
+        }
+        if (projectsOpen) {
+            ProjectsDialog(
+                projects = projectSummaries,
+                activeProjectId = state.project.id,
+                busy = projectsBusy,
+                initialCanvas = state.project.canvas,
+                initialFps = state.project.fps,
+                onDismiss = { projectsOpen = false },
+                onCreate = { name, canvas, fps ->
+                    runProjectAction {
+                        if (!saveCurrentProject()) return@runProjectAction
+                        val created = Project.empty(name).copy(
+                            canvas = canvas,
+                            fps = fps,
+                            modifiedAtEpochMs = System.currentTimeMillis(),
+                        )
+                        withContext(Dispatchers.IO) { projectStore.save(created) }
+                        state.openProject(created)
+                        projectsOpen = false
+                        state.report("Project created")
+                    }
+                },
+                onOpen = { id ->
+                    runProjectAction {
+                        if (!saveCurrentProject()) return@runProjectAction
+                        val opened = withContext(Dispatchers.IO) { projectStore.load(id) }
+                        if (opened == null) {
+                            state.report("Project could not be opened")
+                            return@runProjectAction
+                        }
+                        state.openProject(opened)
+                        projectsOpen = false
+                        val missing = withContext(Dispatchers.IO) {
+                            MediaAvailability.missingOriginalCount(context, opened)
+                        }
+                        state.report(
+                            if (missing > 0) {
+                                val suffix = if (missing == 1) "item" else "items"
+                                "Opened ${opened.name} · $missing missing media $suffix"
+                            } else {
+                                "Opened ${opened.name}"
+                            },
+                        )
+                    }
+                },
+                onRename = { summary, name ->
+                    runProjectAction {
+                        if (summary.id == state.project.id && !saveCurrentProject()) {
+                            return@runProjectAction
+                        }
+                        val renamed = withContext(Dispatchers.IO) {
+                            projectStore.rename(
+                                id = summary.id,
+                                name = name,
+                                modifiedAtEpochMs = System.currentTimeMillis(),
+                            )
+                        }
+                        if (renamed == null) {
+                            state.report("Project could not be renamed")
+                        } else {
+                            if (renamed.id == state.project.id) {
+                                state.renameProject(name, renamed.modifiedAtEpochMs)
+                            }
+                            state.report("Project renamed")
+                        }
+                    }
+                },
+                onDuplicate = { summary ->
+                    runProjectAction {
+                        if (summary.id == state.project.id && !saveCurrentProject()) {
+                            return@runProjectAction
+                        }
+                        val duplicated = withContext(Dispatchers.IO) {
+                            projectStore.duplicate(
+                                id = summary.id,
+                                name = "${summary.name} copy",
+                                newId = UUID.randomUUID().toString(),
+                                modifiedAtEpochMs = System.currentTimeMillis(),
+                            )
+                        }
+                        state.report(
+                            if (duplicated == null) {
+                                "Project could not be duplicated"
+                            } else {
+                                "Created ${duplicated.name}"
+                            },
+                        )
+                    }
+                },
+                onDelete = { summary ->
+                    runProjectAction {
+                        val deleted = withContext(Dispatchers.IO) {
+                            projectStore.delete(summary.id)
+                        }
+                        if (!deleted) {
+                            state.report("Project could not be deleted")
+                            return@runProjectAction
+                        }
+                        if (summary.id == state.project.id) {
+                            val replacement = withContext(Dispatchers.IO) {
+                                projectStore.loadMostRecent()
+                            } ?: Project.empty("Untitled project").copy(
+                                modifiedAtEpochMs = System.currentTimeMillis(),
+                            )
+                            withContext(Dispatchers.IO) { projectStore.save(replacement) }
+                            state.openProject(replacement)
+                            state.report("Project deleted · opened ${replacement.name}")
+                        } else {
+                            state.report("Project deleted")
+                        }
+                    }
                 },
             )
         }

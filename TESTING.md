@@ -33,8 +33,8 @@ Rules:
 | Native host | `engine/src/test/cpp` | CMake/CTest, every CI run | timebase, frame selection, transform math |
 | Compose UI | `app/src/androidTest` (planned) | device/emulator | gestures, semantics, adaptive layout, jog callbacks |
 | JNI/EGL contract | `engine/src/androidTest` (planned) | device | surface lifecycle, engine create/destroy, leak cycles |
-| Golden frames | device instrumentation (planned) | device matrix | deterministic compositor output, transitions, subtitles, HDR |
-| Export validation | manual device + `ffprobe` now; automation planned | release/manual | duration, frame count, A/V offset, codec/container metadata |
+| Golden frames | `app/src/androidTest` | device matrix | decoded overlay pixels before/after MP4 and WebM transitions |
+| Export validation | device instrumentation + manual `ffprobe` | release/manual | overlay lifecycle, duration, frame count, A/V offset, codec/container metadata |
 
 ### Current coverage
 
@@ -47,7 +47,7 @@ Rules:
   ordering, transform propagation, fades, transition audio gating, muted/hidden
   tracks, subtitles, frame lookup and duration extension.
 - `ProjectCodecTest`/`ProjectStoreTest`: versioning, validation, atomic writes,
-  corrupt-file isolation, newest-first listing.
+  rename/duplicate isolation, corrupt-file isolation, newest-first listing.
 - `ReorderTest`: first/last/middle moves, clamping, contiguous starts,
   source preservation, transition cleanup.
 - `MoveClipTest`: free frame moves, gap preservation, neighbour clamping,
@@ -88,15 +88,20 @@ Rules:
   `isHdr`→PQ migration.
 - `ProxyCacheTest`: LRU plan under/at/over the byte budget, oldest-first order,
   and zero-budget eviction.
-- `EncoderDrainPolicyTest`: nonempty/config/empty output behavior, per-frame
-  and EOS deadlines, one-format-change rule, premature EOS, and explicit stall
-  failures.
+- `EncoderDrainPolicyTest`: nonempty/config/empty output behavior, deadlines
+  enforced for every continuing event, one-format-change rule, premature EOS,
+  valid EOS at the deadline, and explicit stall failures.
 - `GifTimingTest`: fixed 10 fps frame count/time mapping independent of the
   project frame rate.
 - `AudioPlanTest`: audible video/audio tracks, mute/hidden handling.
-- `ThumbnailNamingTest`: deterministic cache keys.
+- `ThumbnailNamingTest`: deterministic cache keys, unique per-invocation temp
+  files, and eviction filtering that ignores active writes.
+- `ExportOverlayTest` (device): V2 spans a complete V1 transition; decoded blue
+  overlay pixels are asserted before and after the transition in MP4 and WebM.
 - `PcmFrameTest`: multichannel pointer advancement, mono duplication and
   preroll/tail range boundaries.
+- `EditorStateProjectTest`: clean transient/history reset on project switches and
+  timeline-position preservation on rename.
 - `ExportGateTest`: single-owner export, cancellation holding ownership until
   cleanup, and restart after finish.
 - `timebase_test`/`seek_policy_test` (C++): host-side rational time math,
@@ -109,8 +114,9 @@ Rules:
 - Device smoke test: SAF import, MediaCodec decode, scrub, trim, playback,
   persistence, audio/AAC, transitions, PiP, GIF, HDR (including 10-bit AV1),
   WebM/VP8+Opus, bounded encoder backpressure, 24 fps and background export
-  verified on TB361FU and RMX3760. Latest release v1.3.0 is installed on
-  TB361FU. See [docs/DEVICE_SMOKE_TEST.md](docs/DEVICE_SMOKE_TEST.md).
+  verified on TB361FU and RMX3760. The v1.5.0 debug build and project workflow
+  are verified on TB361FU; latest signed-release evidence covers v1.4.1. See
+  [docs/DEVICE_SMOKE_TEST.md](docs/DEVICE_SMOKE_TEST.md).
 
 ## Running
 
@@ -126,7 +132,7 @@ Rules:
 ./gradlew :domain:test :app:testDebugUnitTest :app:lintDebug :app:assembleDebug
 ```
 
-When instrumentation tests land, they will run with:
+Device export lifecycle tests run with:
 
 ```bash
 ./gradlew :app:connectedDebugAndroidTest
@@ -144,10 +150,10 @@ When instrumentation tests land, they will run with:
 Do not chase coverage with getter tests. Uncovered lines in error paths need a
 reason, not a blanket exclusion.
 
-## Golden frames and exports (planned policy)
+## Golden frames and exports
 
-The repository does not yet contain golden-frame instrumentation. These are the
-rules new golden tests should follow:
+`ExportOverlayTest` provides the first decoded-pixel export regression. Golden
+tests follow these rules:
 
 - Render a fixed project (solid colours, known transition, known subtitle) at
   fixed timestamps. Compare RGBA8 frames with a small per-channel tolerance or

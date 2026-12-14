@@ -1,6 +1,6 @@
 # Architecture
 
-Status: **1.4.1**. The Compose shell, timeline model, jog interaction, native
+Status: **1.5.0**. The Compose shell, timeline model, jog interaction, native
 EGL/GLES preview, persistence, SAF import, trim, render plans, hardware decode,
 audio mixdown, transitions, PiP/overlay, HDR tone mapping and MP4/WebM/GIF
 export are in place and verified on physical phones and tablets. A wider device
@@ -21,7 +21,7 @@ work.
 | Native toolchain | C++20, NDK 27.2, CMake; 16 KB page-size compatible |
 | License | GPL-3.0-only |
 | Versioning | SemVer from annotated git tags (`vMAJOR.MINOR.PATCH`) |
-| Tests | TDD for pure logic, seeded property tests, native host tests; device/golden tests planned |
+| Tests | TDD for pure logic, seeded property tests, native host tests and device export-pixel regressions |
 
 ## Principles
 
@@ -96,11 +96,13 @@ frontend or a second consumer appears.
 - Overlay clips are imported at the playhead onto V2 with volume 0.8 and a
   default transform (scale 35%, lower-right). They use the same clip,
   transform, trim and nudge operations as V1. Export tags V2 clips as overlay
-  layers and keeps the base track on the transition path.
+  layers and keeps the base track on the transition path. Clip-owned textures
+  persist across decoder deactivation/reactivation after a transition.
 - `Clip` stores `sourceIn`, `sourceOut`, timeline `start`, speed, volume,
   fades and a transform. `duration` and `end` are derived.
-- `Transition` references two adjacent clips and consumes handles. Render-plan
-  validation rejects missing handles or overlapping clips.
+- `Transition` references two adjacent clips and consumes handles. Render
+  planning and native export clamp transition sampling to available media
+  handles; overlapping clips are rejected.
 - Subtitle cues are stored on the subtitle track with start/end microseconds
   and a style. SRT import (`SrtParser`), an in-app cue editor, a live Compose
   preview overlay and export burn-in are implemented. Burn-in rasterizes the
@@ -143,8 +145,11 @@ frontend or a second consumer appears.
   playhead.
 - **Persistence:** project JSON in app storage, atomic write (temp + rename),
   schema version plus defaulted-field migration on load. Autosave after a
-  debounced idle period. Missing media falls back to the native test pattern;
-  an explicit relink picker is future work.
+  debounced idle period. The Projects dialog lists newest-first summaries and
+  creates, opens, renames, duplicates and deletes project files. Switching
+  projects flushes the active save and resets playback, selection, gestures and
+  history; opening checks original-media availability. Missing media falls back
+  to the native test pattern; an explicit relink picker is future work.
 
 ## Native engine and audio decomposition
 
@@ -319,10 +324,10 @@ TDD is mandatory for pure logic and bug fixes. The full policy is in
 - App: pure state math (`PlaybackClock`, `TimelineWindow`), export options,
   proxy eviction, GIF LZW and HDR metadata mapping. Compose UI tests and layout
   screenshots are planned.
-- Native: host CTest for `core/`; manual device verification of EGL/MediaCodec;
-  `ffprobe` validation of exports. Instrumented JNI and golden-frame tests are
-  planned.
-- CI: 178 JVM tests, 7 native host tests, lint, debug build. Release: same gates
+- Native: host CTest for `core/`; device instrumentation for native export
+  lifecycle and decoded MP4/WebM overlay pixels; manual EGL/MediaCodec and
+  `ffprobe` verification.
+- CI: 188 JVM tests, 7 native host tests, lint, debug build. Release: same gates
   + signed APK/AAB on `v*.*.*` tags.
 
 ## Versioning and release
@@ -331,7 +336,7 @@ TDD is mandatory for pure logic and bug fixes. The full policy is in
 
 - Exact tag `v1.2.3` → version name `1.2.3`, code `10203000` plus commit offset.
 - Commits after a tag → `1.2.3+N.gHASH` build metadata.
-- No git → `VERSION` fallback (`1.4.1`).
+- No git → `VERSION` fallback (`1.5.0`).
 - VersionCode = `major*10,000,000 + minor*100,000 + patch*1,000 + commits`
   (commits capped at 999).
 
@@ -369,6 +374,7 @@ Without the secrets the build falls back to the debug key and prints a warning.
 | 1.3.1 | Overall drain deadlines, cancellation checks, pure drain-policy tests and post-mux frame/timestamp validation — done |
 | 1.4 | Timeline thumbnails; PCM preroll/multichannel fixes; audio encoder cancellation/deadlines; no silent audio fallback; GIF 10 fps timing; V2 overlap guard; WebM audio gating — done |
 | 1.4.1 | Extracted tested PCM frame reader and export ownership gate; transition handle/rebind verification — done |
+| 1.5.0 | Project browser and lifecycle actions; reusable native export textures; comprehensive drain deadlines; audio cancellation; thumbnail temp-file isolation; GIF frame-count validation; MP4/WebM overlay pixel tests — done |
 | Future | HEVC Main10 HDR10 verification, 60 fps encoder path, real waveform cache, device lab, Play listing |
 
 ## Known risks

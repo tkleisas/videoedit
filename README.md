@@ -7,8 +7,8 @@ A local-first video editor for Android phones and tablets, built with Kotlin,
 Jetpack Compose and a native C++ GL renderer. The jog dial is a primary input:
 scrub, trim and zoom without leaving the timeline.
 
-**Status: 1.4.1.** The adaptive Compose shell, immutable timeline model, undo,
-jog interaction, project persistence, SAF import, trim handles, native
+**Status: 1.5.0.** The adaptive Compose shell, immutable timeline model, undo,
+jog interaction, multi-project persistence, SAF import, trim handles, native
 MediaCodec → SurfaceTexture → GL preview, audio, transitions, PiP/overlay,
 MP4/GIF and WebM/VP8+Opus export are working on physical phones and tablets.
 No network access, accounts or analytics.
@@ -38,7 +38,9 @@ Landscape / tablet
   waveform lane, subtitle cues, ruler, playhead, tap-to-seek/select, draggable
   trim handles and magnetic clip reordering (MOVE jog mode or header buttons;
   contiguous starts, transitions that no longer touch are dropped).
-- Versioned project JSON, atomic project store and debounced autosave.
+- Versioned project JSON, atomic project store and debounced autosave. The
+  **Projects** dialog creates projects with a chosen canvas/frame rate and opens,
+  renames, duplicates or deletes saved projects. Startup resumes the newest edit.
 - SAF import menu for video, overlay/PiP video, music/audio and `.srt`
   subtitles, with persistent URI permissions and real metadata (duration, size,
   rotation, frame rate, audio presence).
@@ -95,8 +97,8 @@ Landscape / tablet
   gaps.
 - Per-clip transform inspector (scale 25–400%, rotation with ±90° snaps,
   normalized X/Y), applied by the native GL renderer in preview and export.
-- 178 JVM tests including seeded property tests, native host time/seek/export/
-  transform tests, CI and tag-driven releases. Device verification:
+- 188 JVM tests plus native host tests and two device export-pixel regressions,
+  CI and tag-driven releases. Device verification:
   [docs/DEVICE_SMOKE_TEST.md](docs/DEVICE_SMOKE_TEST.md).
 
 ## Known limitations
@@ -141,9 +143,9 @@ Testing policy: [TESTING.md](TESTING.md). Architecture and release process:
 
 ## Releases
 
-Latest: [v1.4.1](https://github.com/tkleisas/videoedit/releases/tag/v1.4.1)
-(timeline thumbnails, transition handles, audio/cancellation fixes). Versioning
-is SemVer from annotated tags. Pushing a `vMAJOR.MINOR.PATCH` tag
+Latest: [v1.5.0](https://github.com/tkleisas/videoedit/releases/tag/v1.5.0)
+(project browser, native overlay reactivation, export lifecycle hardening).
+Versioning is SemVer from annotated tags. Pushing a `vMAJOR.MINOR.PATCH` tag
 builds signed release artifacts and publishes a GitHub Release:
 
 ```bash
@@ -156,6 +158,14 @@ versions install over each other. Without the signing secrets the workflow
 falls back to a debug-signed APK and prints a warning. Keystore backup and
 secret names are documented in
 [ARCHITECTURE.md](ARCHITECTURE.md#versioning-and-release).
+
+## Credits
+
+- **tkleisas** — project creator, product direction, development and device
+  verification.
+- **OpenCode / DeepSeek** — AI-assisted implementation, reviews and debugging.
+- **Kimi Code / Moonshot AI** — AI-assisted implementation, testing,
+  documentation and release preparation.
 
 ## License
 

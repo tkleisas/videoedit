@@ -35,7 +35,7 @@ public:
         float projectAspect,
         int64_t durationUs);
 
-    /** Takes ownership of fd and the ASurfaceTexture reference. */
+    /** Takes ownership of fd and the persistent ASurfaceTexture reference. */
     bool addClip(
         int fd,
         int64_t fdOffset,
