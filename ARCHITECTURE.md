@@ -350,7 +350,7 @@ Without the secrets the build falls back to the debug key and prints a warning.
 | 1.0 | Local-first feature set and release documentation — done |
 | 1.1 | HDR PQ/HLG/BT.2020 tone mapping in preview/export — done |
 | 1.2 | WebM/VP8+Opus export, 10-bit AV1 HDR10 verification — done |
-| 1.3 | Bounded encoder backpressure; frame-by-frame export faster than real time — done |
+| 1.3 | Bounded encoder backpressure; frame-by-frame export without wall-clock pacing — done |
 | Future | HEVC Main10 HDR10 verification, 60 fps encoder path, relink/thumbnails/real waveforms, device lab, Play listing |
 
 ## Known risks
