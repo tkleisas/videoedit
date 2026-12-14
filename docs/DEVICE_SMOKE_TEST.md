@@ -14,6 +14,7 @@ device, OS, clip and observed result in the PR.
 | Thumbnails | imported video generated a 5.4 KB 256 px JPEG in `cache/thumbnails`; timeline draws it at the clip's right edge |
 | V2 across transition | overlay 2-6 s spanning the 4 s cut remained visible at 3.4 s and 4.4 s (top-left PiP); transition-key rebind verified |
 | PCM/gate tests | `PcmFrameTest` (3) and `ExportGateTest` (2) pass in the 178-test JVM suite |
+| v1.4.1 export | 8 s transition/overlay project → 720p H.264 + AAC 48 kHz, 240 frames, post-mux validation reports 240/240 |
 | Fast export | TB361FU: 18 s/540-frame project → 1080p H.264, 540/540 frames, ~29 s including mixdown |
 | Validation | post-mux re-read reports 540 frames and monotonic timestamps for both MP4 and WebM |
 | WebM | TB361FU: VP8 1280×720/30 fps + Opus 48 kHz stereo, 540/540 frames, 30 s |
