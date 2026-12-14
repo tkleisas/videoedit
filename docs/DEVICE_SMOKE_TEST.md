@@ -73,7 +73,7 @@ release.
 | HDR decode limits | both devices list HEVC profiles 1/4 only (Main/MainStill); true 10-bit verification uses AV1 (software decoder) instead |
 | Branding/guides | adaptive icon shows the teal jog ring/amber play mark; Settings → Safe-area guides draws the 90% teal rectangle over the preview |
 | Export fps | selected 24 fps on a 30 fps timeline: 1280×720, `avg_frame_rate=24/1`, 288 frames, 12.05 s |
-| Release signing | v0.20.0 → v1.0.0 → v1.1.0 → v1.2.0 → v1.3.x → v1.4.0 installed in place; v1.4.0 versionCode 10,400,000; signer `CN=VideoEdit, OU=Release, O=tkleisas, C=GR` |
+| Release signing | v0.20.0 → v1.0.0 → v1.1.0 → v1.2.0 → v1.3.x → v1.4.x installed in place; v1.4.0 versionCode 10,400,000; signer `CN=VideoEdit, OU=Release, O=tkleisas, C=GR` |
 | Backpressure | 1080p and WebM VP8 exports each validated 540/540 frames with monotonic timestamps |
 
 ## Procedure

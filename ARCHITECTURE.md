@@ -114,8 +114,11 @@ frontend or a second consumer appears.
   encoded AAC-LC, and muxed with the video track. Video clips meeting at a
   transition use `TransitionAudio`: outgoing gain falls from 1 to 0 over the
   window while incoming rises from 0 to 1, following the clips' real ranges.
-  Preview uses the same gains from the render plan. The mixdown is capped at
-  10 minutes until the streaming path lands. Clip speed != 1 is not pitch/time
+  Preview uses the same gains from the render plan. PCM decoding consumes each
+  frame before pruning preroll and skips extra channels after the first two, so
+  multichannel sources stay aligned. AAC/Opus encoding and the mixdown check
+  coroutine cancellation and have deadlines. The mixdown is capped at 10
+  minutes until the streaming path lands. Clip speed != 1 is not pitch/time
   stretched yet.
 - **Time:** `Micros` is an inline value class. `Fps` is rational. Frame starts
   are converted with exact rational math, rounded up to the next microsecond so
@@ -204,7 +207,8 @@ and software LZW. FFmpeg is not linked in this build.
   ongoing notification, so export survives backgrounding and activity
   recreation. The notification and the on-screen banner expose Cancel, which
   cancels the coroutine; `VideoExporter` checks for cancellation each frame and
-  deletes its temp file in `finally`. Export renders frame by frame and waits
+  deletes its temp file in `finally`. The controller keeps its busy guard until
+  that cleanup finishes, so a cancel-then-restart cannot race the old job. Export renders frame by frame and waits
   for a non-config encoder output buffer before feeding the next frame, which
   bounds the surface-input queue without wall-clock pacing. A pure
   `EncoderDrainPolicy` enforces an overall 5 s frame deadline and 30 s EOS

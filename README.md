@@ -142,8 +142,8 @@ Testing policy: [TESTING.md](TESTING.md). Architecture and release process:
 ## Releases
 
 Latest: [v1.4.0](https://github.com/tkleisas/videoedit/releases/tag/v1.4.0)
-(timeline thumbnails + audio/GIF correctness fixes). Versioning is SemVer from
-annotated tags. Pushing a `vMAJOR.MINOR.PATCH` tag
+(timeline thumbnails, transition handles, audio/cancellation fixes). Versioning
+is SemVer from annotated tags. Pushing a `vMAJOR.MINOR.PATCH` tag
 builds signed release artifacts and publishes a GitHub Release:
 
 ```bash
