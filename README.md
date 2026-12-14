@@ -7,7 +7,7 @@ A local-first video editor for Android phones and tablets, built with Kotlin,
 Jetpack Compose and a native C++ GL renderer. The jog dial is a primary input:
 scrub, trim and zoom without leaving the timeline.
 
-**Status: 1.3.0.** The adaptive Compose shell, immutable timeline model, undo,
+**Status: 1.3.1.** The adaptive Compose shell, immutable timeline model, undo,
 jog interaction, project persistence, SAF import, trim handles, native
 MediaCodec → SurfaceTexture → GL preview, audio, transitions, PiP/overlay,
 MP4/GIF and WebM/VP8+Opus export are working on physical phones and tablets.
@@ -77,9 +77,10 @@ Landscape / tablet
   when the editor is backgrounded or the activity is recreated. Cancel from the
   notification or the on-screen progress banner.
 - Export is rendered frame by frame and bounded by encoder output rather than
-  wall-clock time. The previous real-time pacing is removed; the exporter waits
-  for the encoder to accept each frame, so a 1080p 18 s/540-frame export
-  completed in 24 s with all frames present.
+  wall-clock time. The previous real-time pacing is removed; stalls fail
+  explicitly, cancellation is checked inside the drain, and the muxed video is
+  re-read to reject dropped frames or non-monotonic timestamps. A 1080p 18 s
+  export validated 540/540 frames.
 - Background 720p editing proxies for >1280 px sources via Media3 Transformer;
   preview prefers the proxy cache, export always reads originals. The cache is
   LRU-evicted to 512 MB and missing proxies fall back to originals.
@@ -94,7 +95,7 @@ Landscape / tablet
   gaps.
 - Per-clip transform inspector (scale 25–400%, rotation with ±90° snaps,
   normalized X/Y), applied by the native GL renderer in preview and export.
-- 156 JVM tests including seeded property tests, native host time/seek/export/
+- 163 JVM tests including seeded property tests, native host time/seek/export/
   transform tests, CI and tag-driven releases. Device verification:
   [docs/DEVICE_SMOKE_TEST.md](docs/DEVICE_SMOKE_TEST.md).
 
@@ -140,8 +141,9 @@ Testing policy: [TESTING.md](TESTING.md). Architecture and release process:
 
 ## Releases
 
-Latest: [v1.3.0](https://github.com/tkleisas/videoedit/releases/tag/v1.3.0)
-(bounded encoder backpressure). Versioning is SemVer from annotated tags. Pushing a `vMAJOR.MINOR.PATCH` tag
+Latest: [v1.3.1](https://github.com/tkleisas/videoedit/releases/tag/v1.3.1)
+(bounded drain deadlines + output validation). Versioning is SemVer from
+annotated tags. Pushing a `vMAJOR.MINOR.PATCH` tag
 builds signed release artifacts and publishes a GitHub Release:
 
 ```bash

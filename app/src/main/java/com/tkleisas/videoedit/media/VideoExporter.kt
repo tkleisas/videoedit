@@ -4,6 +4,7 @@ import android.content.Context
 import android.graphics.SurfaceTexture
 import android.media.MediaCodec
 import android.media.MediaCodecInfo
+import android.media.MediaExtractor
 import android.media.MediaFormat
 import android.media.MediaMuxer
 import android.net.Uri
@@ -259,21 +260,26 @@ class VideoExporter(private val context: Context) {
             val bufferInfo = MediaCodec.BufferInfo()
             var trackIndex = -1
 
-            fun drain(endOfStream: Boolean, waitForOutput: Boolean = false) {
-                val timeoutUs = when {
-                    endOfStream -> 10_000L
-                    waitForOutput -> 200_000L
-                    else -> 0L
-                }
-                while (true) {
-                    val outIndex = encoder.dequeueOutputBuffer(bufferInfo, timeoutUs)
-                    when {
-                        outIndex == MediaCodec.INFO_TRY_AGAIN_LATER -> {
-                            if (!endOfStream) return
-                        }
+            fun nowUs(): Long = System.nanoTime() / 1_000L
 
+            suspend fun drain(endOfStream: Boolean) {
+                val deadline = nowUs() + if (endOfStream) {
+                    EOS_DRAIN_TIMEOUT_US
+                } else {
+                    FRAME_DRAIN_TIMEOUT_US
+                }
+                val policy = EncoderDrainPolicy(endOfStream, deadline)
+                while (true) {
+                    coroutineContext.ensureActive()
+                    val remaining = (deadline - nowUs()).coerceAtLeast(0L)
+                    val timeoutUs = minOf(remaining, DEQUEUE_SLICE_US)
+                    val outIndex = encoder.dequeueOutputBuffer(bufferInfo, timeoutUs)
+                    val event = when {
+                        outIndex == MediaCodec.INFO_TRY_AGAIN_LATER -> DrainEvent.TryAgain
                         outIndex == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED -> {
-                            check(!muxerStarted) { "Muxer format changed twice" }
+                            if (muxerStarted) {
+                                error("Encoder format changed twice")
+                            }
                             trackIndex = activeMuxer.addTrack(encoder.outputFormat)
                             val audioTrack = encodedAudio?.let {
                                 activeMuxer.addTrack(it.format)
@@ -296,6 +302,7 @@ class VideoExporter(private val context: Context) {
                                     )
                                 }
                             }
+                            DrainEvent.FormatChanged
                         }
 
                         outIndex >= 0 -> {
@@ -310,15 +317,28 @@ class VideoExporter(private val context: Context) {
                                 output.limit(bufferInfo.offset + bufferInfo.size)
                                 activeMuxer.writeSampleData(trackIndex, output, bufferInfo)
                             }
+                            val event = DrainEvent.Output(
+                                size = bufferInfo.size,
+                                isCodecConfig = (
+                                    bufferInfo.flags and
+                                        MediaCodec.BUFFER_FLAG_CODEC_CONFIG
+                                    ) != 0,
+                                isEndOfStream = (
+                                    bufferInfo.flags and
+                                        MediaCodec.BUFFER_FLAG_END_OF_STREAM
+                                    ) != 0,
+                            )
                             encoder.releaseOutputBuffer(outIndex, false)
-                            if (
-                                bufferInfo.flags and
-                                MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0
-                            ) {
-                                return
-                            }
-                            if (waitForOutput && bufferInfo.size > 0) return
+                            event
                         }
+
+                        else -> DrainEvent.TryAgain
+                    }
+                    when (val action = policy.onEvent(event, nowUs())) {
+                        DrainAction.Continue -> Unit
+                        DrainAction.ReturnToFrameLoop -> return
+                        DrainAction.Finished -> return
+                        is DrainAction.Fail -> error(action.reason)
                     }
                 }
             }
@@ -350,7 +370,7 @@ class VideoExporter(private val context: Context) {
                         presentationTimeNs = ExportPlan.presentationTimeNs(frame, outputFps),
                     ),
                 ) { "Renderer failed at frame $frame" }
-                drain(endOfStream = false, waitForOutput = true)
+                drain(endOfStream = false)
                 if (frame % 10L == 0L || frame == frameCount - 1) {
                     onProgress(((frame + 1) * 100 / frameCount).toInt().coerceIn(0, 100))
                 }
@@ -364,6 +384,8 @@ class VideoExporter(private val context: Context) {
             muxerStarted = false
             activeMuxer.release()
             muxer = null
+
+            validateVideoTrack(temp, frameCount)
 
             context.contentResolver.openOutputStream(destination)?.use { output ->
                 temp.inputStream().use { input -> input.copyTo(output) }
@@ -390,8 +412,49 @@ class VideoExporter(private val context: Context) {
         }
     }
 
+    /** Re-read the muxed file so dropped frames fail loudly before publishing. */
+    private fun validateVideoTrack(file: File, expectedFrames: Long) {
+        val extractor = MediaExtractor()
+        try {
+            extractor.setDataSource(file.absolutePath)
+            var track = -1
+            for (index in 0 until extractor.trackCount) {
+                val mime = extractor.getTrackFormat(index)
+                    .getString(MediaFormat.KEY_MIME)
+                    .orEmpty()
+                if (mime.startsWith("video/")) {
+                    track = index
+                    break
+                }
+            }
+            check(track >= 0) { "Exported file has no video track" }
+            extractor.selectTrack(track)
+            var count = 0L
+            var lastSampleUs = -1L
+            while (true) {
+                val sampleUs = extractor.sampleTime
+                if (sampleUs < 0L) break
+                check(sampleUs > lastSampleUs) {
+                    "Exported timestamps are not monotonic at frame $count"
+                }
+                lastSampleUs = sampleUs
+                count++
+                if (!extractor.advance()) break
+            }
+            check(count == expectedFrames) {
+                "Encoder dropped frames: $count/$expectedFrames"
+            }
+            Log.i(TAG, "validated $count frames")
+        } finally {
+            extractor.release()
+        }
+    }
+
     private companion object {
         const val TAG = "VideoEditExporter"
+        const val FRAME_DRAIN_TIMEOUT_US = 5_000_000L
+        const val EOS_DRAIN_TIMEOUT_US = 30_000_000L
+        const val DEQUEUE_SLICE_US = 100_000L
     }
 
     private fun bitrateFor(width: Int, height: Int): Int =

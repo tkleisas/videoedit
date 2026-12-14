@@ -1,6 +1,6 @@
 # Architecture
 
-Status: **1.3.0**. The Compose shell, timeline model, jog interaction, native
+Status: **1.3.1**. The Compose shell, timeline model, jog interaction, native
 EGL/GLES preview, persistence, SAF import, trim, render plans, hardware decode,
 audio mixdown, transitions, PiP/overlay, HDR tone mapping and MP4/WebM/GIF
 export are in place and verified on physical phones and tablets. A wider device
@@ -157,9 +157,9 @@ Current engine classes:
 | `core/Timebase.h` | pure rational time math and host tests |
 
 Kotlin app classes own preview audio, media access and muxing:
-`AudioMixdown` (PCM→WAV→AAC), `AacEncoder`, `PreviewAudioEngine` (MediaPlayer
-layers), `VideoExporter`/`GifExporter`, `SubtitleBurnIn`, `ProxyGenerator`,
-`ExportController` and `ExportService`.
+`AudioMixdown` (PCM→WAV), `AacEncoder` for MP4, `OpusEncoder` for WebM,
+`PreviewAudioEngine` (MediaPlayer layers), `VideoExporter`/`GifExporter`,
+`SubtitleBurnIn`, `ProxyGenerator`, `ExportController` and `ExportService`.
 
 A future decoder-pool/audio-sink split (`FrameScheduler`, `DecoderPool`,
 `TexturePool`, `AudioMixer`, `EncoderSink`) is intentionally not present yet;
@@ -205,10 +205,14 @@ and software LZW. FFmpeg is not linked in this build.
   recreation. The notification and the on-screen banner expose Cancel, which
   cancels the coroutine; `VideoExporter` checks for cancellation each frame and
   deletes its temp file in `finally`. Export renders frame by frame and waits
-  for an encoder output buffer before feeding the next frame (200 ms safety
-  timeout), which bounds the surface-input queue without wall-clock pacing.
-  This replaced real-time pacing; 1080p 540-frame and WebM/VP8 exports kept all
-  frames. Progress is reported as rendered frames / total frames.
+  for a non-config encoder output buffer before feeding the next frame, which
+  bounds the surface-input queue without wall-clock pacing. A pure
+  `EncoderDrainPolicy` enforces an overall 5 s frame deadline and 30 s EOS
+  deadline, checks cancellation each iteration, and fails explicitly on stalls.
+  After muxing, `VideoExporter` re-reads the video track and rejects a frame
+  count or non-monotonic timestamp mismatch. This replaced real-time pacing;
+  1080p 540-frame and WebM/VP8 exports validate as 540/540. Progress is reported
+  as rendered frames / total frames.
 - **Frame rate:** export can resample to project, 24, 25 or 30 fps.
   `ExportPlan` drives output PTS; `VideoSource::renderFrameAt` reuses the
   current texture when the target is already covered, which avoids waiting for
@@ -307,7 +311,7 @@ TDD is mandatory for pure logic and bug fixes. The full policy is in
 - Native: host CTest for `core/`; manual device verification of EGL/MediaCodec;
   `ffprobe` validation of exports. Instrumented JNI and golden-frame tests are
   planned.
-- CI: 156 JVM tests, 7 native host tests, lint, debug build. Release: same gates
+- CI: 163 JVM tests, 7 native host tests, lint, debug build. Release: same gates
   + signed APK/AAB on `v*.*.*` tags.
 
 ## Versioning and release
@@ -316,7 +320,7 @@ TDD is mandatory for pure logic and bug fixes. The full policy is in
 
 - Exact tag `v1.2.3` → version name `1.2.3`, code `10203000` plus commit offset.
 - Commits after a tag → `1.2.3+N.gHASH` build metadata.
-- No git → `VERSION` fallback (`1.3.0`).
+- No git → `VERSION` fallback (`1.3.1`).
 - VersionCode = `major*10,000,000 + minor*100,000 + patch*1,000 + commits`
   (commits capped at 999).
 
@@ -351,6 +355,7 @@ Without the secrets the build falls back to the debug key and prints a warning.
 | 1.1 | HDR PQ/HLG/BT.2020 tone mapping in preview/export — done |
 | 1.2 | WebM/VP8+Opus export, 10-bit AV1 HDR10 verification — done |
 | 1.3 | Bounded encoder backpressure; frame-by-frame export without wall-clock pacing — done |
+| 1.3.1 | Overall drain deadlines, cancellation checks, pure drain-policy tests and post-mux frame/timestamp validation — done |
 | Future | HEVC Main10 HDR10 verification, 60 fps encoder path, relink/thumbnails/real waveforms, device lab, Play listing |
 
 ## Known risks

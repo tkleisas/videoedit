@@ -3,15 +3,16 @@
 Run this on a physical device after renderer or media changes. Record the
 device, OS, clip and observed result in the PR.
 
-## Latest release verification (v1.3.0, TB361FU + RMX3760)
+## Latest release verification (v1.3.1, TB361FU + RMX3760)
 
 | Field | Value |
 |---|---|
 | Devices | TB361FU tablet (Android 16, 2560×1600); RMX3760 phone (Android 15) |
-| Version | `versionName=1.3.0` |
+| Version | `versionName=1.3.1` |
 | Install | signed release APK installed over the previous stable release |
 | Signer | `CN=VideoEdit, OU=Release, O=tkleisas, C=GR` |
-| Fast export | TB361FU: 18 s/540-frame project → 1080p H.264, 540/540 frames, 24 s including mixdown |
+| Fast export | TB361FU: 18 s/540-frame project → 1080p H.264, 540/540 frames, ~29 s including mixdown |
+| Validation | post-mux re-read reports 540 frames and monotonic timestamps for both MP4 and WebM |
 | WebM | TB361FU: VP8 1280×720/30 fps + Opus 48 kHz stereo, 540/540 frames, 30 s |
 | HDR | True 10-bit AV1 HDR10 (PQ/BT.2020) decoded and tone-mapped on TB361FU; 8-bit HLG/PQ on RMX3760 |
 | Decode limit | HEVC profiles Main/MainStill only on both devices; no HEVC Main10 |
@@ -71,8 +72,8 @@ release.
 | HDR decode limits | both devices list HEVC profiles 1/4 only (Main/MainStill); true 10-bit verification uses AV1 (software decoder) instead |
 | Branding/guides | adaptive icon shows the teal jog ring/amber play mark; Settings → Safe-area guides draws the 90% teal rectangle over the preview |
 | Export fps | selected 24 fps on a 30 fps timeline: 1280×720, `avg_frame_rate=24/1`, 288 frames, 12.05 s |
-| Release signing | v0.20.0 → v1.0.0 → v1.1.0 → v1.2.0 → v1.3.0 installed in place; v1.3.0 versionCode 10,300,000; signer `CN=VideoEdit, OU=Release, O=tkleisas, C=GR` |
-| Backpressure | 1080p 18 s export: 540/540 frames, 24 s; WebM VP8 540/540 frames, 30 s |
+| Release signing | v0.20.0 → v1.0.0 → v1.1.0 → v1.2.0 → v1.3.x installed in place; v1.3.1 versionCode 10,301,000; signer `CN=VideoEdit, OU=Release, O=tkleisas, C=GR` |
+| Backpressure | 1080p and WebM VP8 exports each validated 540/540 frames with monotonic timestamps |
 
 ## Procedure
 
@@ -132,8 +133,9 @@ release.
 4. **HDR:** import 8-bit HLG and PQ clips (Main profile). Preview and an
    exported frame must be tone-mapped, not black. A 10-bit Main10 file is only
    usable on a device whose codec list includes Main10.
-5. **WebM:** the option is enabled only when `video/x-vp9` encoder creation
-   succeeds; otherwise the dialog explains the limitation and MP4 still works.
+5. **WebM:** the option is enabled only when VP8 video (`video/x-vnd.on2.vp8`)
+   and Opus audio (`audio/opus`) encoders are available; otherwise the dialog
+   explains the limitation and MP4 still works.
 6. **FPS/canvas:** export 24 fps and a 9:16 canvas; `ffprobe` must report
    `avg_frame_rate=24/1` and the selected portrait dimensions.
 

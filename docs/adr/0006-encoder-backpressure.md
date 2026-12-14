@@ -1,7 +1,7 @@
 # 0006: Bounded encoder backpressure for export
 
 Date: 2026-12-14
-Status: Accepted
+Status: Partially superseded by ADR 0007 (deadlines, cancellation, validation)
 
 ## Context
 
