@@ -97,9 +97,9 @@ Rules:
   for 0°, 90°, 180° and 270° metadata rotation.
 - Device smoke test: SAF import, MediaCodec decode, scrub, trim, playback,
   persistence, audio/AAC, transitions, PiP, GIF, HDR (including 10-bit AV1),
-  WebM/VP8+Opus, 24 fps and background export verified on TB361FU and RMX3760.
-  Latest release v1.1.0 is installed on RMX3760; v1.2.0 adds WebM audio. See
-  [docs/DEVICE_SMOKE_TEST.md](docs/DEVICE_SMOKE_TEST.md).
+  WebM/VP8+Opus, bounded encoder backpressure, 24 fps and background export
+  verified on TB361FU and RMX3760. Latest release v1.3.0 is installed on
+  TB361FU. See [docs/DEVICE_SMOKE_TEST.md](docs/DEVICE_SMOKE_TEST.md).
 
 ## Running
 

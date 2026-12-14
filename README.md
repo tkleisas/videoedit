@@ -7,7 +7,7 @@ A local-first video editor for Android phones and tablets, built with Kotlin,
 Jetpack Compose and a native C++ GL renderer. The jog dial is a primary input:
 scrub, trim and zoom without leaving the timeline.
 
-**Status: 1.2.0.** The adaptive Compose shell, immutable timeline model, undo,
+**Status: 1.3.0.** The adaptive Compose shell, immutable timeline model, undo,
 jog interaction, project persistence, SAF import, trim handles, native
 MediaCodec → SurfaceTexture → GL preview, audio, transitions, PiP/overlay,
 MP4/GIF and WebM/VP8+Opus export are working on physical phones and tablets.
@@ -76,6 +76,10 @@ Landscape / tablet
   foreground service, with an ongoing progress notification; it keeps running
   when the editor is backgrounded or the activity is recreated. Cancel from the
   notification or the on-screen progress banner.
+- Export is rendered frame by frame and bounded by encoder output rather than
+  wall-clock time. The previous real-time pacing is removed; the exporter waits
+  for the encoder to accept each frame, so a 1080p 18 s/540-frame export
+  completed in 24 s with all frames present.
 - Background 720p editing proxies for >1280 px sources via Media3 Transformer;
   preview prefers the proxy cache, export always reads originals. The cache is
   LRU-evicted to 512 MB and missing proxies fall back to originals.
@@ -102,8 +106,9 @@ Landscape / tablet
   single-pass tone map, not a colour-managed HDR pipeline.
 - WebM requires both VP8 and Opus encoders. It is verified on TB361FU; MP4
   remains the most portable option and is the fully verified path everywhere.
-- MP4 export is real-time paced to avoid encoder-surface frame drops. Output
-  fps is limited to project/24/25/30; 60 fps drops frames on the test phone.
+- Export throughput is encoder-bound and uses explicit backpressure. Output
+  fps is limited to project/24/25/30; 60 fps still drops frames on the test
+  phone.
 - Audio mixdown is capped at 10 minutes, and clip speed != 1 is not pitch/time
   stretched yet.
 - One base video track plus one overlay track; V2 is hidden while a V1
@@ -135,9 +140,8 @@ Testing policy: [TESTING.md](TESTING.md). Architecture and release process:
 
 ## Releases
 
-Latest: [v1.2.0](https://github.com/tkleisas/videoedit/releases/tag/v1.2.0)
-(WebM/VP8+Opus and 10-bit AV1 HDR10 verification). Versioning is SemVer from
-annotated tags. Pushing a `vMAJOR.MINOR.PATCH` tag
+Latest: [v1.3.0](https://github.com/tkleisas/videoedit/releases/tag/v1.3.0)
+(bounded encoder backpressure). Versioning is SemVer from annotated tags. Pushing a `vMAJOR.MINOR.PATCH` tag
 builds signed release artifacts and publishes a GitHub Release:
 
 ```bash

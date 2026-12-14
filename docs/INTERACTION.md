@@ -165,6 +165,9 @@ Add a **Transform** inspector for the selected clip:
   /15 s. WebM is disabled with an explanation when unsupported.
 - MP4/WebM frame-rate presets are project, 24, 25 or 30 fps. 60 fps is omitted
   because the encoder surface drops frames on the test phone.
+- Export is frame-by-frame and waits for encoder output as backpressure; it is
+  no longer real-time paced. Hardware H.264 exports run faster than real time;
+  software VP8 is slower. 1080p and WebM both kept 540/540 frames on tablet.
 - Cancel is available from the progress notification and the status banner.
   Cancelling stops the render loop, tears down the encoder, removes the temp
   file, and stops the foreground service. The empty destination document is

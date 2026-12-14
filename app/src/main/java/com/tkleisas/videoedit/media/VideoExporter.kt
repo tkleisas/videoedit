@@ -204,6 +204,10 @@ class VideoExporter(private val context: Context) {
                     durationUs = durationUs,
                 ),
             ) { "Could not start export renderer" }
+            // Let the frame loop run ahead only as far as the encoder accepts
+            // output; waiting for an encoder output frame is the backpressure
+            // signal for the surface-input path.
+            engine.setPacingEnabled(false)
 
             for (preparedClip in prepared) {
                 val added = engine.addClip(
@@ -255,8 +259,12 @@ class VideoExporter(private val context: Context) {
             val bufferInfo = MediaCodec.BufferInfo()
             var trackIndex = -1
 
-            fun drain(endOfStream: Boolean) {
-                val timeoutUs = if (endOfStream) 10_000L else 0L
+            fun drain(endOfStream: Boolean, waitForOutput: Boolean = false) {
+                val timeoutUs = when {
+                    endOfStream -> 10_000L
+                    waitForOutput -> 200_000L
+                    else -> 0L
+                }
                 while (true) {
                     val outIndex = encoder.dequeueOutputBuffer(bufferInfo, timeoutUs)
                     when {
@@ -309,6 +317,7 @@ class VideoExporter(private val context: Context) {
                             ) {
                                 return
                             }
+                            if (waitForOutput && bufferInfo.size > 0) return
                         }
                     }
                 }
@@ -341,7 +350,7 @@ class VideoExporter(private val context: Context) {
                         presentationTimeNs = ExportPlan.presentationTimeNs(frame, outputFps),
                     ),
                 ) { "Renderer failed at frame $frame" }
-                drain(endOfStream = false)
+                drain(endOfStream = false, waitForOutput = true)
                 if (frame % 10L == 0L || frame == frameCount - 1) {
                     onProgress(((frame + 1) * 100 / frameCount).toInt().coerceIn(0, 100))
                 }

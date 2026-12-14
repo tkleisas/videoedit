@@ -3,15 +3,16 @@
 Run this on a physical device after renderer or media changes. Record the
 device, OS, clip and observed result in the PR.
 
-## Latest release verification (v1.2.0, TB361FU + RMX3760)
+## Latest release verification (v1.3.0, TB361FU + RMX3760)
 
 | Field | Value |
 |---|---|
 | Devices | TB361FU tablet (Android 16, 2560×1600); RMX3760 phone (Android 15) |
-| Version | `versionName=1.2.0` |
+| Version | `versionName=1.3.0` |
 | Install | signed release APK installed over the previous stable release |
 | Signer | `CN=VideoEdit, OU=Release, O=tkleisas, C=GR` |
-| WebM | TB361FU: VP8 1280×720/30 fps + Opus 48 kHz stereo, 21.04 s, audible audio |
+| Fast export | TB361FU: 18 s/540-frame project → 1080p H.264, 540/540 frames, 24 s including mixdown |
+| WebM | TB361FU: VP8 1280×720/30 fps + Opus 48 kHz stereo, 540/540 frames, 30 s |
 | HDR | True 10-bit AV1 HDR10 (PQ/BT.2020) decoded and tone-mapped on TB361FU; 8-bit HLG/PQ on RMX3760 |
 | Decode limit | HEVC profiles Main/MainStill only on both devices; no HEVC Main10 |
 | Other | GIF, 24 fps, background export, cancellation, PiP, slide/dip, adaptive icon and safe-area guides verified |
@@ -70,7 +71,8 @@ release.
 | HDR decode limits | both devices list HEVC profiles 1/4 only (Main/MainStill); true 10-bit verification uses AV1 (software decoder) instead |
 | Branding/guides | adaptive icon shows the teal jog ring/amber play mark; Settings → Safe-area guides draws the 90% teal rectangle over the preview |
 | Export fps | selected 24 fps on a 30 fps timeline: 1280×720, `avg_frame_rate=24/1`, 288 frames, 12.05 s |
-| Release signing | v0.20.0 → v1.0.0 → v1.1.0 → v1.2.0 installed in place; v1.2.0 versionCode 10,200,000; signer `CN=VideoEdit, OU=Release, O=tkleisas, C=GR` |
+| Release signing | v0.20.0 → v1.0.0 → v1.1.0 → v1.2.0 → v1.3.0 installed in place; v1.3.0 versionCode 10,300,000; signer `CN=VideoEdit, OU=Release, O=tkleisas, C=GR` |
+| Backpressure | 1080p 18 s export: 540/540 frames, 24 s; WebM VP8 540/540 frames, 30 s |
 
 ## Procedure
 
@@ -137,8 +139,9 @@ release.
 
 ## Known gaps
 
-- Export is real-time paced to avoid encoder-surface frame drops; 60 fps output
-  is not offered because it exceeds that budget on the test phone.
+- Export is bounded by encoder output, not wall-clock time; software codecs can
+  be slower than real time. 60 fps output is still not offered because that
+  encoder path drops frames.
 - HDR is tone-mapped to SDR. 10-bit AV1 HDR10 is verified; HEVC Main10 is absent
   on both current devices. VFR is sampled by project time, not normalized.
 - V2 overlay is hidden while a V1 transition owns both decoders.

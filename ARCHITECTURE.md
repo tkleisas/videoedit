@@ -1,6 +1,6 @@
 # Architecture
 
-Status: **1.2.0**. The Compose shell, timeline model, jog interaction, native
+Status: **1.3.0**. The Compose shell, timeline model, jog interaction, native
 EGL/GLES preview, persistence, SAF import, trim, render plans, hardware decode,
 audio mixdown, transitions, PiP/overlay, HDR tone mapping and MP4/WebM/GIF
 export are in place and verified on physical phones and tablets. A wider device
@@ -204,9 +204,11 @@ and software LZW. FFmpeg is not linked in this build.
   ongoing notification, so export survives backgrounding and activity
   recreation. The notification and the on-screen banner expose Cancel, which
   cancels the coroutine; `VideoExporter` checks for cancellation each frame and
-  deletes its temp file in `finally`. Export is real-time paced to avoid
-  encoder-surface BufferQueue drops; backpressure pacing is next. Progress is
-  reported as rendered frames / total frames.
+  deletes its temp file in `finally`. Export renders frame by frame and waits
+  for an encoder output buffer before feeding the next frame (200 ms safety
+  timeout), which bounds the surface-input queue without wall-clock pacing.
+  This replaced real-time pacing; 1080p 540-frame and WebM/VP8 exports kept all
+  frames. Progress is reported as rendered frames / total frames.
 - **Frame rate:** export can resample to project, 24, 25 or 30 fps.
   `ExportPlan` drives output PTS; `VideoSource::renderFrameAt` reuses the
   current texture when the target is already covered, which avoids waiting for
@@ -314,7 +316,7 @@ TDD is mandatory for pure logic and bug fixes. The full policy is in
 
 - Exact tag `v1.2.3` → version name `1.2.3`, code `10203000` plus commit offset.
 - Commits after a tag → `1.2.3+N.gHASH` build metadata.
-- No git → `VERSION` fallback (`1.2.0`).
+- No git → `VERSION` fallback (`1.3.0`).
 - VersionCode = `major*10,000,000 + minor*100,000 + patch*1,000 + commits`
   (commits capped at 999).
 
@@ -348,7 +350,8 @@ Without the secrets the build falls back to the debug key and prints a warning.
 | 1.0 | Local-first feature set and release documentation — done |
 | 1.1 | HDR PQ/HLG/BT.2020 tone mapping in preview/export — done |
 | 1.2 | WebM/VP8+Opus export, 10-bit AV1 HDR10 verification — done |
-| Future | HEVC Main10 HDR10 verification, 60 fps backpressure, relink/thumbnails/real waveforms, device lab, Play listing |
+| 1.3 | Bounded encoder backpressure; frame-by-frame export faster than real time — done |
+| Future | HEVC Main10 HDR10 verification, 60 fps encoder path, relink/thumbnails/real waveforms, device lab, Play listing |
 
 ## Known risks
 
