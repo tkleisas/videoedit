@@ -95,6 +95,10 @@ Rules:
   project frame rate.
 - `AudioPlanTest`: audible video/audio tracks, mute/hidden handling.
 - `ThumbnailNamingTest`: deterministic cache keys.
+- `PcmFrameTest`: multichannel pointer advancement, mono duplication and
+  preroll/tail range boundaries.
+- `ExportGateTest`: single-owner export, cancellation holding ownership until
+  cleanup, and restart after finish.
 - `timebase_test`/`seek_policy_test` (C++): host-side rational time math,
   frame round-trip and scrub seek policy.
 - `frame_selection_test`/`source_request_test` (C++): long-GOP preroll,

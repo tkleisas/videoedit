@@ -7,7 +7,7 @@ A local-first video editor for Android phones and tablets, built with Kotlin,
 Jetpack Compose and a native C++ GL renderer. The jog dial is a primary input:
 scrub, trim and zoom without leaving the timeline.
 
-**Status: 1.4.0.** The adaptive Compose shell, immutable timeline model, undo,
+**Status: 1.4.1.** The adaptive Compose shell, immutable timeline model, undo,
 jog interaction, project persistence, SAF import, trim handles, native
 MediaCodec → SurfaceTexture → GL preview, audio, transitions, PiP/overlay,
 MP4/GIF and WebM/VP8+Opus export are working on physical phones and tablets.
@@ -95,7 +95,7 @@ Landscape / tablet
   gaps.
 - Per-clip transform inspector (scale 25–400%, rotation with ±90° snaps,
   normalized X/Y), applied by the native GL renderer in preview and export.
-- 173 JVM tests including seeded property tests, native host time/seek/export/
+- 178 JVM tests including seeded property tests, native host time/seek/export/
   transform tests, CI and tag-driven releases. Device verification:
   [docs/DEVICE_SMOKE_TEST.md](docs/DEVICE_SMOKE_TEST.md).
 
@@ -141,7 +141,7 @@ Testing policy: [TESTING.md](TESTING.md). Architecture and release process:
 
 ## Releases
 
-Latest: [v1.4.0](https://github.com/tkleisas/videoedit/releases/tag/v1.4.0)
+Latest: [v1.4.1](https://github.com/tkleisas/videoedit/releases/tag/v1.4.1)
 (timeline thumbnails, transition handles, audio/cancellation fixes). Versioning
 is SemVer from annotated tags. Pushing a `vMAJOR.MINOR.PATCH` tag
 builds signed release artifacts and publishes a GitHub Release:

@@ -241,26 +241,26 @@ class AudioMixdown(private val context: Context) {
                             for (frame in 0 until frames) {
                                 val sourceUs = info.presentationTimeUs +
                                     (frame.toDouble() / rate * 1_000_000.0).toLong()
-                                // Consume the whole frame before the preroll check;
-                                // otherwise skipped frames leave the buffer pointer
-                                // in the wrong place.
-                                var left = 0f
-                                var right = 0f
-                                if (encoding == AudioFormat.ENCODING_PCM_FLOAT) {
-                                    left = buffer.getFloat()
-                                    if (channels > 1) right = buffer.getFloat() else right = left
-                                    repeat((channels - 2).coerceAtLeast(0)) { buffer.getFloat() }
-                                } else {
-                                    left = buffer.getShort() / 32768f
-                                    if (channels > 1) right = buffer.getShort() / 32768f else right = left
-                                    repeat((channels - 2).coerceAtLeast(0)) { buffer.getShort() }
+                                // Consume the whole frame before the preroll
+                                // check; otherwise skipped frames leave the
+                                // buffer pointer in the wrong place.
+                                val frame = PcmFrame.read(
+                                    buffer = buffer,
+                                    channels = channels,
+                                    floatEncoding =
+                                        encoding == AudioFormat.ENCODING_PCM_FLOAT,
+                                )
+                                if (!PcmFrame.inRange(
+                                        sourceUs,
+                                        spec.sourceInUs,
+                                        spec.sourceOutUs,
+                                    )
+                                ) {
+                                    if (sourceUs >= spec.sourceOutUs) stop = true
+                                    if (stop) break
+                                    continue
                                 }
-                                if (sourceUs < spec.sourceInUs) continue
-                                if (sourceUs >= spec.sourceOutUs) {
-                                    stop = true
-                                    break
-                                }
-                                sourceSamples.add(left, right)
+                                sourceSamples.add(frame.left, frame.right)
                             }
                         }
                         codec.releaseOutputBuffer(outIndex, false)

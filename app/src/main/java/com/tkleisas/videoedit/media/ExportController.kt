@@ -13,7 +13,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * Application-level export owner. Keeping the job and progress outside the
@@ -33,7 +32,7 @@ object ExportController {
     val state: StateFlow<State> = _state.asStateFlow()
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-    private val busy = AtomicBoolean(false)
+    private val gate = ExportGate()
     private var job: Job? = null
 
     fun start(
@@ -42,7 +41,7 @@ object ExportController {
         destination: Uri,
         options: ExportOptions?,
     ) {
-        if (!busy.compareAndSet(false, true)) return
+        if (!gate.tryStart()) return
         val appContext = context.applicationContext
         val name = destination.lastPathSegment ?: "video"
         Log.i("VideoEditExport", "controller start format=${options?.format} target=$name")
@@ -96,13 +95,13 @@ object ExportController {
             job = null
             ExportNotifier.cancel(appContext)
             runCatching { ExportService.stop(appContext) }
-            busy.set(false)
+            gate.finish()
         }
     }
 
     /** Cancel the running job and remove the foreground notification. */
     fun cancel(context: Context) {
-        if (!busy.get()) return
+        if (!gate.isBusy) return
         val appContext = context.applicationContext
         job?.cancel()
         // Keep busy=true until the cancelled job reaches its finally block and

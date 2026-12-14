@@ -1,6 +1,6 @@
 # Architecture
 
-Status: **1.4.0**. The Compose shell, timeline model, jog interaction, native
+Status: **1.4.1**. The Compose shell, timeline model, jog interaction, native
 EGL/GLES preview, persistence, SAF import, trim, render plans, hardware decode,
 audio mixdown, transitions, PiP/overlay, HDR tone mapping and MP4/WebM/GIF
 export are in place and verified on physical phones and tablets. A wider device
@@ -322,7 +322,7 @@ TDD is mandatory for pure logic and bug fixes. The full policy is in
 - Native: host CTest for `core/`; manual device verification of EGL/MediaCodec;
   `ffprobe` validation of exports. Instrumented JNI and golden-frame tests are
   planned.
-- CI: 173 JVM tests, 7 native host tests, lint, debug build. Release: same gates
+- CI: 178 JVM tests, 7 native host tests, lint, debug build. Release: same gates
   + signed APK/AAB on `v*.*.*` tags.
 
 ## Versioning and release
@@ -331,7 +331,7 @@ TDD is mandatory for pure logic and bug fixes. The full policy is in
 
 - Exact tag `v1.2.3` → version name `1.2.3`, code `10203000` plus commit offset.
 - Commits after a tag → `1.2.3+N.gHASH` build metadata.
-- No git → `VERSION` fallback (`1.4.0`).
+- No git → `VERSION` fallback (`1.4.1`).
 - VersionCode = `major*10,000,000 + minor*100,000 + patch*1,000 + commits`
   (commits capped at 999).
 
@@ -368,7 +368,8 @@ Without the secrets the build falls back to the debug key and prints a warning.
 | 1.3 | Bounded encoder backpressure; frame-by-frame export without wall-clock pacing — done |
 | 1.3.1 | Overall drain deadlines, cancellation checks, pure drain-policy tests and post-mux frame/timestamp validation — done |
 | 1.4 | Timeline thumbnails; PCM preroll/multichannel fixes; audio encoder cancellation/deadlines; no silent audio fallback; GIF 10 fps timing; V2 overlap guard; WebM audio gating — done |
-| Future | HEVC Main10 HDR10 verification, 60 fps encoder path, real waveform cache, overlay texture lifecycle, device lab, Play listing |
+| 1.4.1 | Extracted tested PCM frame reader and export ownership gate; transition handle/rebind verification — done |
+| Future | HEVC Main10 HDR10 verification, 60 fps encoder path, real waveform cache, device lab, Play listing |
 
 ## Known risks
 
